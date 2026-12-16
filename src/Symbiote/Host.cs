@@ -30,7 +30,7 @@ internal sealed partial class Host : ApplicationContext
             if (t.Node.Link is Link link && (affected.Contains(link.Left) || affected.Contains(link.Right)))
                 affected.Add(t.Node.Id);
             if (!affected.Contains(t.Node.Id)) continue;
-            t.State.Clear();
+            t.State.Clear(); t.Alerts.Clear(); Unpublish(t);
             t.Shared = false;
             t.Node.CopyOnAlert = false;
         }
@@ -89,6 +89,7 @@ internal sealed partial class Host : ApplicationContext
     Tile Add(Snip node, nint hwnd = 0)
     {
         var tile = new Tile(this, node, hwnd);
+        if (node.Link is Link link) tile.Transient = tiles[link.Left].Transient || tiles[link.Right].Transient;
         tiles.Add(node.Id, tile);
         tile.Show();
         Save();
@@ -122,7 +123,7 @@ internal sealed partial class Host : ApplicationContext
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             foreach (var t in tiles.Values) t.Remember();
-            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(tiles.Values.Select(t => t.Node), json));
+            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(tiles.Values.Where(t => !t.Transient).Select(t => t.Node), json));
             File.Move(file + ".tmp", file, true);
         }
         catch (Exception e) { Notify("Kunde inte spara arbetsytan", e.Message); }
@@ -137,6 +138,8 @@ internal sealed partial class Host : ApplicationContext
             return;
         }
         ForgetExtras(t);
+        if (peers.Remove(t.Node.Id, out var peer)) peer.Dispose();
+        Unpublish(t);
         tiles.Remove(t.Node.Id);
         t.Dispose();
         Save();
@@ -181,6 +184,11 @@ internal sealed partial class Host : ApplicationContext
                 var n = t.Node;
                 var reading = results[i];
                 t.Status = null;
+                if (peers.TryGetValue(n.Id, out var peer) && !n.Paused)
+                {
+                    reading = peer.Poll(now);
+                    if (reading == null) t.Status = "Hive · väntar på aktuellt värde";
+                }
                 if (n.Demo != 0)
                 {
                     double time = (now - started).TotalSeconds;
@@ -198,6 +206,7 @@ internal sealed partial class Host : ApplicationContext
                 {
                     t.Recorder?.Alert(now);
                     t.Flash = now.AddSeconds(4);
+                    t.LogAlert(now, n.Rule!.Summary);
                     Notify(n.Name, n.Rule!.Summary);
                     if (n.Sound) System.Media.SystemSounds.Exclamation.Play();
                     if (n.CopyOnAlert) Copy(t);
@@ -205,11 +214,13 @@ internal sealed partial class Host : ApplicationContext
                 bool anomaly = n.DetectAnomaly && !n.Paused && reading?.Number != null && Insights.Predict(t.State.History)?.Unusual == true;
                 if (anomaly && !t.Anomaly)
                 {
+                    t.LogAlert(now, "Avvikande värde");
                     Notify(n.Name, "Avviker minst tre standardavvikelser från tidigare mätningar.");
                     t.Recorder?.Alert(now);
                     t.Flash = now.AddSeconds(4);
                 }
                 t.Anomaly = anomaly;
+                UpdateNetwork(t);
             }
         }
         finally { busy = false; }
@@ -222,6 +233,7 @@ internal sealed partial class Host : ApplicationContext
         Save();
         Flush();
         stop.Cancel();
+        StopFeatures();
         foreach (var t in tiles.Values) t.Dispose();
         tray.Visible = false;
         tray.Dispose();

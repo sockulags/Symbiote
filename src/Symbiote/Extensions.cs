@@ -110,8 +110,8 @@ internal sealed partial class Host
     {
         using var form = new Studio("Distill");
         form.Caption("Välj rutor. Nödvändiga källor följer med, inklusive fönstertitlar, kontrollnamn, regler och kalibrering.");
-        var choices = form.Items(tiles.Values.Select(x => x.Node.Name).ToArray());
-        var nodes = tiles.Values.Select(x => x.Node).ToArray();
+        var choices = form.Items(tiles.Values.Where(x => !x.Transient).Select(x => x.Node.Name).ToArray());
+        var nodes = tiles.Values.Where(x => !x.Transient).Select(x => x.Node).ToArray();
         for (int i = 0; i < nodes.Length; i++) choices.SetItemChecked(i, t == null || t.Node == nodes[i]);
         form.Caption("Välj en ny mapp via filnamnet. Konfigurationen sparas i klartext. Dela den bara om du får dela dess innehåll.", 60);
         form.Button("Skapa portabel app", () =>

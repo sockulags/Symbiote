@@ -130,7 +130,7 @@ public static class Bridge
                         protocolVersion = version is "2024-11-05" or "2025-03-26" or "2025-06-18" or "2025-11-25"
                             ? version : "2025-06-18",
                         capabilities = new { tools = new { } },
-                        serverInfo = new { name = "symbiote", version = "0.5.0" }
+                        serverInfo = new { name = "symbiote", version = "1.0.0" }
                     };
                     break;
                 case "ping": result = new { }; break;

@@ -57,6 +57,7 @@ internal sealed partial class Host
             c.DrawToBitmap(bitmap, new(203, 246, 340, 210));
             bitmap.Save("demo.png", System.Drawing.Imaging.ImageFormat.Png);
             await TestTools(host, a, b, c, dir.FullName, log);
+            await TestRelease(host, a, b, c, dir.FullName, log);
             c.Shared = c.Node.CopyOnAlert = true;
             host.ResetSource(a);
             if (a.Shared || c.Shared || c.Node.CopyOnAlert || c.State.History.Any() || !b.Shared)

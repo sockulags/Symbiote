@@ -113,4 +113,5 @@ var delayed = noise.Select((r, i) => At(i + 7, -r.Number!.Value)).ToArray();
 Check(Insights.Compare(noise, delayed) is { LagSeconds: 7, Pairs: 110, Correlation: < -.99 }, "Lagged negative association");
 Check(Insights.Compare(history.Take(3), history) == null, "No association on insufficient samples");
 Check(Package.Select([b, a, c, d], [c.Id]).Count == 3, "Distill includes transitive sources only");
+await ReleaseChecks.Run(Check);
 Console.WriteLine($"{count} checks passed");

@@ -126,6 +126,12 @@ internal sealed class DataLab : Bench
         Every(700, Tick);
         FormClosed += (_, _) => overlay?.Dispose();
     }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal string Draft
+    {
+        get => query.Text;
+        set { live.Checked = false; query.Text = value; }
+    }
     Binding? First => sources.GetValueOrDefault(left.Text);
     Binding? Second => sources.GetValueOrDefault(right.Text);
     internal void Forget(Tile tile)

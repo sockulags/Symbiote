@@ -14,9 +14,13 @@ Get-Content smoke.log
 if ($check.ExitCode) { throw 'Windows UI check failed' }
 Copy-Item demo.png out/portable
 Copy-Item tables.png out/portable
+Copy-Item studio.png,pet.png out/portable
 '{"jsonrpc":"2.0","id":9,"method":"tools/list"}' | Set-Content out/request -Encoding ascii
 $check = Start-Process $app -ArgumentList '--mcp' -RedirectStandardInput out/request -RedirectStandardOutput out/reply -PassThru
 if (-not $check.WaitForExit(20000)) { $check.Kill(); throw 'MCP timeout' }
 $reply = Get-Content out/reply -Raw | ConvertFrom-Json
 if ($check.ExitCode -or $reply.result.tools.Count -ne 5) { throw 'MCP handshake failed' }
 Get-FileHash $app
+dotnet list src/Symbiote package --include-transitive --format json --no-restore | Set-Content out/portable/packages.json -Encoding UTF8
+if ($LASTEXITCODE) { throw 'Dependency manifest failed' }
+"$((Get-FileHash $app -Algorithm SHA256).Hash)  Symbiote.exe" | Set-Content out/portable/SHA256SUMS.txt -Encoding ascii

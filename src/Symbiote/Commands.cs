@@ -14,6 +14,7 @@ internal sealed partial class Host
         d.Caption("Klipp ut en levande del av ett fönster. Använd ögat i systemfältet eller " +
             (keys.Active ? "tryck Win + Skift + X." : "dubbelklicka på ikonen. Genvägen är upptagen."), 54, White);
         d.Caption("Dra från Koppla till en annan ruta för att räkna med värden. Klicka på Regel för att skapa ett larm. Högerklicka för fler val.", 70);
+        d.Button("Öppna studion · 1.0", () => Center());
         d.Button("Nytt utsnitt", () => Select(), true);
         d.Button("Prova med två simulerade mätvärden", Demo);
         d.ShowDialog();
@@ -23,6 +24,10 @@ internal sealed partial class Host
     {
         var m = tray.ContextMenuStrip!;
         m.Items.Clear();
+        m.Add("Symbiote   /   Studion", () => Center());
+        if (local.Server != null) m.Add("API på   ·   Hantera", () => new Sharing(this, null, false).Show());
+        if (hive.Server != null) m.Add("Hive på   ·   Hantera", () => new Sharing(this, null, true).Show());
+        foreach (var layer in layers.ToArray()) m.Add("Ta bort lager   ·   " + layer.Text, layer.Close);
         m.Add("Nytt utsnitt     Win + Skift + X", () => Select());
         m.Add("Nytt utsnitt som följer en kontroll", () => Select(follow: true));
         m.Add("Frys skärm   Ctrl + Win + Skift + F", Freeze);
@@ -216,6 +221,7 @@ internal sealed partial class Host
         var n = t.Node;
         var m = Design.Menu();
         m.Closed += (_, _) => keys.BeginInvoke(m.Dispose);
+        m.Add("Studion   /   What If, API, Bläck…", () => Center(t));
         m.Add("Verktyg   ·   Freeze, Stitch, Lab…", () => Extras(t));
         m.Add("Regel eller vy…", () => Instruct(t));
         m.Add("Koppla till…", () => Link(t, Cursor.Position));
@@ -254,7 +260,7 @@ internal sealed partial class Host
         m.Add("Pausa", () =>
         {
             n.Paused = !n.Paused;
-            t.State.Invalidate();
+            t.State.Invalidate(); UpdateNetwork(t);
             t.Feed?.Stop("Ansluter…");
             Save();
         }, n.Paused);
@@ -267,7 +273,7 @@ internal sealed partial class Host
             n.Track = !n.Track;
             if (!n.Track) n.DetectAnomaly = false;
             if (!n.Track && n.Rule?.Minutes > 0) { n.Rule = null; Notify("Historik av", "Tidsregeln är borttagen."); }
-            t.State.Clear();
+            t.State.Clear(); t.Alerts.Clear();
             Save();
         }, n.Track);
         m.Add("Exportera mätvärden…", () => Export(t));
