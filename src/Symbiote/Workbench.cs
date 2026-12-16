@@ -22,12 +22,20 @@ internal sealed partial class Host
     internal void Pet(Tile t)
     {
         using var d = new Studio("Bläck");
-        d.Caption("Bläck reagerar på värde, larm och text. Högerklicka för att stänga och dra för att flytta.", 54);
+        d.Caption("Gränsen gäller för " + t.Node.Name + ". Välj fler rutor för samband. Klicka på Bläck för att fråga varför. Högerklick stänger.", 66);
+        var others = All.Where(x => x != t).ToArray();
+        var list = d.Items(others.Select(x => x.Node.Name).ToArray());
+        var follow = d.Pick(["Stanna där jag placerar dig", "Följ avvikelser på skrivbordet"]);
         var mode = d.Pick(["Larma över", "Larma under"]);
         var threshold = d.Field("80");
         d.Button("Visa på skrivbordet", () =>
         {
-            if (Numbers.Extract(threshold.Text) is double n) new Creature(t, n, mode.SelectedIndex == 1).Show();
+            if (Numbers.Extract(threshold.Text) is double n)
+            {
+                var selected = list.CheckedIndices.Cast<int>().Select(i => others[i]).ToArray();
+                if (selected.Length > 7) { Notify("Bläck", "Välj högst sju extra rutor."); return; }
+                new Creature(t, n, mode.SelectedIndex == 1, this, selected, follow.SelectedIndex == 1).Show();
+            }
             else Notify("Bläck", "Ange ett numeriskt gränsvärde.");
         }, true);
         d.ShowDialog();
@@ -53,17 +61,18 @@ internal sealed class Workbench : Bench
     Tile[] available = [];
     Tile? Current => picker.SelectedIndex >= 0 && picker.SelectedIndex < available.Length ? available[picker.SelectedIndex] : null;
     Tile Required => Current is Tile t && !t.IsDisposed ? t : throw new InvalidOperationException("Välj ett utsnitt eller starta demon.");
-    public Workbench(Host host) : base("Studion    /    1.0", 890, 584)
+    public Workbench(Host host) : base("Studion    /    1.1", 1050, 598)
     {
         this.host = host;
-        MinimumSize = new Size(780, 530);
-        Tool(new Label { Text = "S Y M B I O T E     /     1.0", ForeColor = Mint, TextAlign = ContentAlignment.MiddleLeft, Width = 178, Height = 30 });
+        MinimumSize = new Size(900, 550);
+        Tool(new Label { Text = "S Y M B I O T E     /     1.1", ForeColor = Mint, TextAlign = ContentAlignment.MiddleLeft, Width = 178, Height = 30 });
         picker = Choices([], 238);
         ActionButton("Nytt utsnitt", () => host.QuickStart(false), true);
         ActionButton("Demo", () => { host.QuickStart(true); RefreshList(host.All.Last()); });
         ActionButton("Visual SQL", () => host.Tables());
-        var panel = Body(new TableLayoutPanel { RowCount = 3, ColumnCount = 3, Padding = new Padding(14), BackColor = Ink });
-        for (int i = 0; i < 3; i++) { panel.ColumnStyles.Add(new(SizeType.Percent, 100f / 3)); panel.RowStyles.Add(new(SizeType.Percent, 100f / 3)); }
+        var panel = Body(new TableLayoutPanel { RowCount = 3, ColumnCount = 4, Padding = new Padding(14), BackColor = Ink });
+        for (int i = 0; i < 4; i++) panel.ColumnStyles.Add(new(SizeType.Percent, 25));
+        for (int i = 0; i < 3; i++) panel.RowStyles.Add(new(SizeType.Percent, 100f / 3));
         void Card(string title, string description, Action run)
         {
             int index = panel.Controls.Count;
@@ -97,10 +106,13 @@ internal sealed class Workbench : Bench
                     case 6: g.DrawLine(pen, 8, 18, 24, 2); g.DrawLine(pen, 13, 21, 27, 7); g.DrawEllipse(pen, 0, 16, 10, 9); break;
                     case 7: g.DrawBezier(pen, 0, 0, 0, 14, 24, 10, 24, 24); g.DrawBezier(pen, 24, 0, 24, 14, 0, 10, 0, 24); g.DrawLine(pen, 4, 4, 20, 4); g.DrawLine(pen, 4, 20, 20, 20); break;
                     case 8: g.DrawEllipse(pen, 10, 0, 8, 8); g.DrawEllipse(pen, 0, 16, 8, 8); g.DrawEllipse(pen, 20, 16, 8, 8); g.DrawLine(pen, 13, 8, 7, 16); g.DrawLine(pen, 16, 8, 21, 16); break;
+                    case 9: g.DrawRectangle(pen, 0, 0, 26, 22); g.DrawLine(pen, 0, 6, 26, 6); g.DrawLine(pen, 10, 6, 10, 22); break;
+                    case 10: for (int j = 0; j < 3; j++) { g.DrawEllipse(pen, j * 10, 1, 7, 7); g.DrawArc(pen, j * 10 - 1, 12, 9, 14, 180, 180); } break;
+                    case 11: g.DrawLines(pen, [new Point(0, 22), new Point(9, 10), new Point(17, 15), new Point(27, 1)]); g.DrawLines(pen, [new Point(18, 1), new Point(27, 1), new Point(27, 10)]); break;
                 }
                 g.ResetTransform();
                 int w = button.Width;
-                Design.Text(g, $"0{index + 1}", new(w - 48, 12, 30, 23), Muted, 9, true, TextFormatFlags.Right);
+                Design.Text(g, $"{index + 1:00}", new(w - 48, 12, 30, 23), Muted, 9, true, TextFormatFlags.Right);
                 Design.Text(g, title, new(18, 46, w - 34, 34), White, 13, true);
                 TextRenderer.DrawText(g, description, Font, new Rectangle(18, 82, w - 32, Math.Max(24, button.Height - 84)), Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             };
@@ -111,10 +123,13 @@ internal sealed class Workbench : Bench
         Card("Forensics", "Följ ett larm bakåt och spara en incidentrapport.", () => new CaseFile(host.All, Required).Show());
         Card("Muscle Memory", "Växla arbetsyta med ett ärende-ID.", () => host.SwitchDesk(Required));
         Card("Invisible API", "Anslut lokala klienter via REST och WebSocket.", () => new Sharing(host, Current, false).Show());
-        Card("Bläck", "Låt en liten varelse hålla koll på ditt mätvärde.", () => host.Pet(Required));
+        Card("Bläck", "Följ avvikelser och fråga Bläck vad han sett.", () => host.Pet(Required));
         Card("Reality Brushes", "Markera ord, räkna om belopp eller lägg till en anteckning.", () => host.BrushesWindow(Current));
         Card("DNA", "Dela ett recept eller bind om källor från en QR-kod.", () => new Dna(host, Current).Show());
         Card("Hive Mind", "Dela ett mätvärde med en annan dator via TLS.", () => new Sharing(host, Current, true).Show());
+        Card("Ghost Windows", "Samla levande utsnitt i en egen sökbar app.", () => host.Ghosts(Current));
+        Card("The Council", "Ge tre AI-klienter samma fall och jämför deras svar.", () => new CouncilWindow(host, Current).Show());
+        Card("Evolution Engine", "Låt historiken föreslå en ny larmregel. Prova med demo.", () => new EvolutionWindow(host, Current).Show());
         Every(1200, () => RefreshList(Current));
     }
     internal void RefreshList(Tile? initial)

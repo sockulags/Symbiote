@@ -69,6 +69,9 @@ internal sealed partial class Host
         using var restored = new Host(path);
         try
         {
+            if (restored.Boards.Length != 1 || restored.Boards[0].Tiles.Length != 3 || !restored.Boards[0].Tiles.All(restored.tiles.ContainsKey))
+                throw new Exception("Ghost restore failed");
+            File.AppendAllText(log, "Ghost profile restore OK\n");
             if (restored.tiles.Count != 3 || restored.tiles.Values.Any(t => t.Shared) ||
                 restored.tiles.Values.Last().Node.Link?.Op != Operation.Subtract)
                 throw new Exception("Workspace restore failed");

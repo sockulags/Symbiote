@@ -40,6 +40,68 @@ internal sealed partial class Host
             pet.Close();
         }
         Tested(Creature.React(null, false, false, false) == Mood.Faint && Creature.React(new(DateTimeOffset.Now, null, "failed"), false, false, false) == Mood.Panic, "Pet state transitions");
+        var profile = new GhostProfile(Guid.NewGuid(), "Driftcentral", [a.Node.Id, b.Node.Id, c.Node.Id], 0);
+        host.UpdateBoard(profile);
+        using (var board = new GhostWindow(host, profile))
+        {
+            board.Show(); await Task.Delay(100);
+            Tested(board.VisibleCards == 3, "Ghost composite renders all sources");
+            board.Search("Differens");
+            Tested(board.VisibleCards == 1, "Ghost live search");
+            board.Search("missing-fixture");
+            Tested(board.VisibleCards == 0, "Ghost filter clears stale cards");
+            board.Search("");
+            await Task.Delay(120);
+            Snapshot(board, "ghost.png");
+            board.Close();
+        }
+        var shortcut = Path.Combine(dir, "test.lnk");
+        GhostShortcut.Save(profile, shortcut);
+        Tested(File.Exists(shortcut) && new FileInfo(shortcut).Length > 70, "Windows Shell Link in temp folder");
+        using (var request = EventWaitHandle.OpenExisting(EventName(profile.Id)))
+        {
+            request.Set(); host.PumpGhosts();
+            var launched = Application.OpenForms.OfType<GhostWindow>().Single();
+            Tested(launched.VisibleCards == 3, "Ghost activation in running app");
+            launched.Close();
+        }
+        using (var council = new CouncilWindow(host, a))
+        {
+            council.Show();
+            Tested(council.Prompt().Contains("S1") && !council.Prompt().Contains(a.Node.Name), "Council sensor aliases");
+            Snapshot(council, "council.png");
+            council.Close();
+        }
+        var codex = LocalClient.Configure(0, "codex.exe", dir);
+        var claude = LocalClient.Configure(1, "claude.exe", dir);
+        Tested(!codex.UseShellExecute && codex.RedirectStandardInput && codex.ArgumentList.Contains("read-only") &&
+            !claude.UseShellExecute && claude.ArgumentList.Contains("--strict-mcp-config"), "Council CLI argument policy");
+        using (var evolution = new EvolutionWindow(host, c))
+        {
+            evolution.Show();
+            evolution.Demo();
+            for (int i = 0; i < 80 && evolution.Result == null; i++) await Task.Delay(75);
+            Tested(evolution.Result is { Recommended: true, Winner.Formula.Pair.Op: Operation.Subtract } &&
+                host.tiles.Count == 6 && host.All.Skip(3).All(t => t.Node.Rule == null), "Evolution demo learns delayed difference without applying it");
+            await Task.Delay(100);
+            Snapshot(evolution, "evolution.png");
+            var trio = host.All.Skip(3).ToArray();
+            using var watching = new Creature(trio[2], 1000, false, host, [trio[0], trio[1]]);
+            watching.Show();
+            watching.Observe();
+            Tested(watching.FocusNote != null && host.Bulletin?.Id == trio[2].Node.Id, "Evolution report available to pet");
+            watching.Close();
+            var candidate = evolution.Result!.Winner;
+            var additions = candidate.Formula.Build(candidate.Rule);
+            host.ImportRecipe(additions.ToList());
+            host.Sample();
+            await Task.Delay(200);
+            var proposed = host.tiles[additions.Last().Id];
+            Tested(proposed.State.Current?.Number != null && !proposed.Shared && proposed.Node.Rule == candidate.Rule, "Approved formula evaluates on live graph");
+            host.Remove(proposed);
+            foreach (var t in trio) host.Remove(t);
+            evolution.Close();
+        }
         var region = new RegionSpec(.25, .25, .5, .5);
         Tested(Layer.Position(region, new(200, 100, 800, 400)) == new Rectangle(400, 200, 400, 200) &&
             Layer.Position(region, new(-800, 0, 400, 200)) == new Rectangle(-700, 50, 200, 100), "Portal follows moved and resized window coordinates");

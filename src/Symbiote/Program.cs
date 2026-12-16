@@ -41,12 +41,19 @@ internal static class Program
             }
         }
         using var mutex = new Mutex(true, @"Local\Symbiote.Desktop" + suffix, out var first);
+        Guid board = args is ["--ghost", var value] && Guid.TryParseExact(value, "N", out var id) ? id : Guid.Empty;
+        if (!first && board != Guid.Empty && EventWaitHandle.TryOpenExisting(Host.EventName(board), out var handle))
+        {
+            using (handle) handle.Set();
+            return 0;
+        }
         if (!first)
         {
             MessageBox.Show("Symbiote körs redan. Dubbelklicka på ögat i systemfältet.", "Symbiote");
             return 0;
         }
         using var host = new Host(portable: portable);
+        if (board != Guid.Empty) host.OpenGhost(board);
         Application.Run(host);
         return 0;
     }

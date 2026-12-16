@@ -14,7 +14,7 @@ internal sealed partial class Host
         d.Caption("Klipp ut en levande del av ett fönster. Använd ögat i systemfältet eller " +
             (keys.Active ? "tryck Win + Skift + X." : "dubbelklicka på ikonen. Genvägen är upptagen."), 54, White);
         d.Caption("Dra från Koppla till en annan ruta för att räkna med värden. Klicka på Regel för att skapa ett larm. Högerklicka för fler val.", 70);
-        d.Button("Öppna studion · 1.0", () => Center());
+        d.Button("Öppna studion · 1.1", () => Center());
         d.Button("Nytt utsnitt", () => Select(), true);
         d.Button("Prova med två simulerade mätvärden", Demo);
         d.ShowDialog();
@@ -25,6 +25,7 @@ internal sealed partial class Host
         var m = tray.ContextMenuStrip!;
         m.Items.Clear();
         m.Add("Symbiote   /   Studion", () => Center());
+        GhostMenu(m);
         if (local.Server != null) m.Add("API på   ·   Hantera", () => new Sharing(this, null, false).Show());
         if (hive.Server != null) m.Add("Hive på   ·   Hantera", () => new Sharing(this, null, true).Show());
         foreach (var layer in layers.ToArray()) m.Add("Ta bort lager   ·   " + layer.Text, layer.Close);
@@ -255,7 +256,7 @@ internal sealed partial class Host
             });
             m.Add("Markera om området", () => Select(t));
             m.Add("Följ ny kontroll via UIA", () => Select(t, true), n.Source?.Anchor != null);
-            m.Add("Läs text med OCR", () => { n.Ocr = !n.Ocr; t.State.Clear(); Save(); }, n.Ocr);
+            m.Add("Läs text med OCR", () => { n.Ocr = !n.Ocr; ResetSource(t); Save(); }, n.Ocr);
         }
         m.Add("Pausa", () =>
         {
@@ -270,6 +271,7 @@ internal sealed partial class Host
         m.Add("Kopiera vid larm", () => { n.CopyOnAlert = !n.CopyOnAlert; Save(); }, n.CopyOnAlert);
         m.Add("Historik i minnet", () =>
         {
+            InvalidateInsights();
             n.Track = !n.Track;
             if (!n.Track) n.DetectAnomaly = false;
             if (!n.Track && n.Rule?.Minutes > 0) { n.Rule = null; Notify("Historik av", "Tidsregeln är borttagen."); }

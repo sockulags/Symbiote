@@ -18,11 +18,20 @@ internal sealed partial class Host : ApplicationContext
     bool busy, selecting, quitting, dirty, serving;
     long next;
     int sourceRevision;
+    internal int Revision => sourceRevision;
+    internal Observer Attention { get; } = new();
+    internal Notice? Bulletin { get; set; }
+    void InvalidateInsights()
+    {
+        sourceRevision++;
+        Bulletin = null;
+        Attention.Forget();
+    }
 
     // A replacement may change sensitivity as well as units. Invalidate the whole downstream chain.
     void ResetSource(Tile changed)
     {
-        sourceRevision++;
+        InvalidateInsights();
         ForgetExtras(changed);
         var affected = new HashSet<Guid> { changed.Node.Id };
         foreach (var t in tiles.Values)
@@ -53,6 +62,7 @@ internal sealed partial class Host : ApplicationContext
         tray.ContextMenuStrip.Opening += (_, _) => BuildTray();
         tray.BalloonTipClicked += (_, _) => { if (proposals.Count > 0) Review(); };
         Restore();
+        LoadBoards();
         clock.Tick += (_, _) => Tick();
         clock.Start();
         if (testFile != null) return;
@@ -142,6 +152,7 @@ internal sealed partial class Host : ApplicationContext
             Notify("Utsnittet används", "Ta först bort rutorna som använder det i en beräkning.");
             return;
         }
+        InvalidateInsights();
         ForgetExtras(t);
         if (peers.Remove(t.Node.Id, out var peer)) peer.Dispose();
         Unpublish(t);
@@ -165,6 +176,7 @@ internal sealed partial class Host : ApplicationContext
         if (Environment.TickCount64 < next) return;
         next = Environment.TickCount64 + 1000;
         Flush();
+        PumpGhosts();
         if (!busy) Sample();
     }
 
@@ -197,7 +209,7 @@ internal sealed partial class Host : ApplicationContext
                 if (n.Demo != 0)
                 {
                     double time = (now - started).TotalSeconds;
-                    double value = n.Demo == 1 ? 62 + Math.Sin(time / 4) * 24 : 38 + 12 * Math.Cos(time / 3);
+                    double value = Demonstration.Value(n.Demo is >= 1 and <= 5 ? n.Demo : 2, time);
                     reading = Reading.Numeric(now, Math.Round(value, 1));
                 }
                 if (t.Mirror is Tile mirror)
@@ -243,6 +255,7 @@ internal sealed partial class Host : ApplicationContext
         Save();
         Flush();
         stop.Cancel();
+        foreach (var gate in requests.Values) gate.Dispose();
         StopFeatures();
         foreach (var t in tiles.Values) t.Dispose();
         tray.Visible = false;
