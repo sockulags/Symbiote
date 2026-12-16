@@ -30,6 +30,7 @@ internal sealed partial class Host
         using (var bench = new Workbench(host))
         {
             bench.Show();
+            await Task.Delay(50);
             Snapshot(bench, "welcome.png");
             bench.RefreshList(c);
             await Task.Delay(150);
@@ -89,7 +90,19 @@ internal sealed partial class Host
             Tested(board.VisibleCards == 0, "Ghost filter clears stale cards");
             board.Search("");
             await Task.Delay(120);
+            var x = Plot.Values(a);
+            var y = Plot.Values(b);
+            var difference = Plot.Values(c);
+            var rect = new RectangleF(0, 0, 400, 100);
+            int point = Plot.Hit(x, rect, new(240, 50));
+            var time = x[point].Time;
+            var yi = Plot.Match(y, time);
+            var di = Plot.Match(difference, time);
+            Tested(yi >= 0 && di >= 0 && difference[di].Number == x[point].Number - y[yi].Number &&
+                Plot.Match(y, time.AddTicks(1)) == -1 && Plot.Hit(x, rect, new(-1, 10)) == -1, "Ghost timestamp alignment and missing observations");
+            board.Inspect(time);
             Snapshot(board, "ghost.png");
+            board.Inspect(null);
             board.Close();
         }
         var shortcut = Path.Combine(dir, "test.lnk");

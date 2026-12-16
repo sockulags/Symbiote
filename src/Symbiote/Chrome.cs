@@ -137,11 +137,11 @@ internal sealed class InputFrame : System.Windows.Forms.Panel
     internal readonly TextBox Edit;
     readonly string icon;
     readonly string hint;
-    internal InputFrame(string text, int width, string icon = "", string hint = "", int height = 35)
+    internal InputFrame(string text, int width, string icon = "", string hint = "", int height = 35, string placeholder = "")
     {
         this.icon = icon; this.hint = hint;
         DoubleBuffered = ResizeRedraw = true;
-        Edit = new PromptBox { Hint = icon == "search" ? "Sök verktyg" : "", Text = text, BorderStyle = BorderStyle.None, BackColor = Ink, ForeColor = White, Font = new Font("Segoe UI", 10) };
+        Edit = new PromptBox { Hint = placeholder, Text = text, BorderStyle = BorderStyle.None, BackColor = Ink, ForeColor = White, Font = new Font("Segoe UI", 10) };
         Controls.Add(Edit);
         Edit.GotFocus += (_, _) => { Edit.Invalidate(); Invalidate(); };
         Edit.LostFocus += (_, _) => { Edit.Invalidate(); Invalidate(); };

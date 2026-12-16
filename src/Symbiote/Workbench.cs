@@ -66,7 +66,7 @@ internal sealed partial class Host
 internal sealed partial class Workbench : Shell
 {
     readonly Host host;
-    readonly InputFrame search = new("", 320, "search", "Ctrl K", 38);
+    readonly InputFrame search = new("", 320, "search", "Ctrl K", 38, "Sök verktyg");
     readonly RPanel side = new() { BackColor = Rail }, sources = new() { AutoScroll = true };
     readonly RPanel page = new() { AutoScroll = true, BackColor = Ink };
     readonly PaintedButton add, demo, api, hive, guide;
@@ -279,8 +279,9 @@ internal sealed partial class Workbench : Shell
                     var current = t.State.Current;
                     var color = t.Node.Paused || current == null ? Quiet : t.Flash > DateTimeOffset.Now ? Gold : t.Node.Link == null ? Mint : Lilac;
                     Dot(g, 16, h / 2f, 4, color);
-                    Write(g, t.Node.Name, new(30, 0, w - 91, h), selected ? White : Muted, 13.5f, selected);
-                    Write(g, t.Node.Paused ? "Paus" : current?.Number?.ToString("G4") ?? "—", new(w - 65, 0, 53, h), color, 12.5f, true, StringAlignment.Far);
+                    string name = w < 190 ? t.Node.Name.Replace("  ·  ", " · ") : t.Node.Name;
+                    Write(g, name, new(28, 0, w - 80, h), selected ? White : Muted, w < 190 ? 13 : 13.5f, selected);
+                    Write(g, t.Node.Paused ? "Paus" : current?.Number?.ToString("G4") ?? "—", new(w - 51, 0, 41, h), color, 12.5f, true, StringAlignment.Far);
                 });
                 row.MouseDown += (_, e) => { if (e.Button == MouseButtons.Right && !t.IsDisposed) host.MenuFor(t); };
                 hints.SetToolTip(row, t.Node.Name);

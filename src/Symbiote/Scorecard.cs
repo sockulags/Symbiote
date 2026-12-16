@@ -10,7 +10,7 @@ internal sealed class Scorecard : Control
     internal Scorecard()
     {
         DoubleBuffered = ResizeRedraw = true;
-        BackColor = Ink; Dock = DockStyle.Top; Height = 343;
+        BackColor = Ink; Dock = DockStyle.Top; Height = 327;
         Visible = false;
     }
     internal void Present(Discovery found, string goal, string signal, string text)
@@ -45,6 +45,6 @@ internal sealed class Scorecard : Control
         }
         Metric(1, win.Training, "Träning", Sky);
         Metric((w + 16) / 2, win.Validation, "Kontroll från " + DateTimeOffset.FromUnixTimeSeconds(result.Split).ToLocalTime().ToString("HH:mm:ss"), result.Recommended ? Mint : Gold);
-        Write(g, $"Balanserad träffsäkerhet per mätpunkt   ·   {result.Formulas} uttryck   ·   {result.Tested:N0} villkor", new(2, 281, w - 6, 52), Muted, 13, false, StringAlignment.Near, true);
+        Write(g, $"Balanserad träffsäkerhet per mätpunkt   ·   {result.Formulas} uttryck   ·   {result.Tested:N0} villkor", new(2, 281, w - 6, 46), Muted, 13, false, StringAlignment.Near, true);
     }
 }

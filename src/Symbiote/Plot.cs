@@ -8,14 +8,26 @@ internal static class Plot
 {
     internal static Reading[] Values(Tile tile) => tile.State.History.Where(r => r.Number is double n && double.IsFinite(n)).TakeLast(180).ToArray();
 
-    // Timestamp, scale and cursor all refer to the same actual observations.
-    internal static Reading? Draw(Graphics g, Reading[] data, RectangleF area, Color color, PointF mouse, bool axes = false)
+    static float X(Reading[] data, RectangleF area, int index)
+    {
+        long first = data[0].Time.UtcTicks, span = data[^1].Time.UtcTicks - first;
+        return area.Left + area.Width * (span > 0
+            ? (float)Math.Clamp((data[index].Time.UtcTicks - first) / (double)span, 0, 1) : index / (data.Length - 1f));
+    }
+
+    internal static int Hit(Reading[] data, RectangleF area, PointF p) =>
+        data.Length < 2 || !area.Contains(p) ? -1 :
+            Enumerable.Range(0, data.Length).MinBy(i => Math.Abs(X(data, area, i) - p.X));
+
+    // The host gives all sensors in a sampling pass the same timestamp.
+    // Avoid mixing observations from different passes when comparing cards.
+    internal static int Match(Reading[] data, DateTimeOffset time) => Array.FindLastIndex(data, r => r.Time == time);
+
+    internal static Reading? Draw(Graphics g, Reading[] data, RectangleF area, Color color, PointF mouse, bool axes = false, DateTimeOffset? at = null)
     {
         if (data.Length < 2 || area.Width < 30 || area.Height < 12) return null;
         double min = data.Min(n => n.Number!.Value), max = data.Max(n => n.Number!.Value);
-        long first = data[0].Time.UtcTicks, span = data[^1].Time.UtcTicks - first;
-        float X(int index) => area.Left + area.Width * (span > 0
-            ? (float)Math.Clamp((data[index].Time.UtcTicks - first) / (double)span, 0, 1) : index / (data.Length - 1f));
+        long span = data[^1].Time.UtcTicks - data[0].Time.UtcTicks;
         double scale = Math.Max(Math.Abs(min), Math.Abs(max));
         float Y(double value) => area.Bottom - area.Height * (min == max ? .5f :
             (float)((value / scale - min / scale) / (max / scale - min / scale)));
@@ -32,7 +44,7 @@ internal static class Plot
                     false, i == 0 ? StringAlignment.Near : i == 3 ? StringAlignment.Far : StringAlignment.Center);
             }
         }
-        var points = data.Select((r, i) => new PointF(X(i), Y(r.Number!.Value))).ToArray();
+        var points = data.Select((r, i) => new PointF(X(data, area, i), Y(r.Number!.Value))).ToArray();
         using var fill = new LinearGradientBrush(new PointF(0, area.Top - 2), new PointF(0, area.Bottom + 3), Fade(color, 70), Fade(color, 1));
         using var stroke = new Pen(color, axes ? 2.45f : 2) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
         // Do not draw a line across a pause, missing source or sleep interval.
@@ -49,8 +61,10 @@ internal static class Plot
             else Dot(g, points[start].X, points[start].Y, 1.8f, color);
             start = i;
         }
-        bool hover = area.Contains(mouse);
-        int k = hover ? Enumerable.Range(0, data.Length).MinBy(i => Math.Abs(points[i].X - mouse.X)) : data.Length - 1;
+        int k = at.HasValue ? Match(data, at.Value) : Hit(data, area, mouse);
+        if (k < 0 && at.HasValue) return null;
+        bool hover = k >= 0;
+        if (!hover) k = data.Length - 1;
         var end = points[k];
         if (hover) LineAt(g, Fade(color, 160), end.X, area.Top, end.X, area.Bottom);
         Dot(g, end.X, end.Y, axes ? 8 : 5, Fade(color, 54));

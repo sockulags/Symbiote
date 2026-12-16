@@ -33,7 +33,7 @@ Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en
 ![En Ghost-vy med två levande källor och en beräknad differens](docs/ghost.png)
 
 1. Välj **Ghost Windows → Välj rutor**. Kombinera upp till 48 befintliga bildutsnitt, tal och beräkningar. Ett bildutsnitt kan till exempel visa en tabell från ett annat program. Den underliggande tabellen är en spegling. Använd Stitch och Visual SQL för att bearbeta rader.
-2. Välj kolumnantal eller Auto. Dra ett kort till ett annat för att byta plats. Sök på namn, avläst text eller värde och filtrera på exempelvis aktiva larm. Högerklicka för att se kopplingar i vyn eller öppna rådet. Dubbelklick visar originalrutan i Symbiote.
+2. Välj kolumnantal eller Auto. Dra ett kort till ett annat för att byta plats. Sök på namn, avläst text eller värde och filtrera på exempelvis aktiva larm. Peka i en graf för att jämföra alla tal vid samma mättillfälle. Saknas en mätpunkt visas ett streck. Bildutsnitt förblir live. Flytta pekaren utanför grafen för att återgå till nuläget. Högerklicka för att se kopplingar i vyn eller öppna rådet. Dubbelklick visar originalrutan i Symbiote.
 3. **Göm original** döljer flytande rutor tills vyn stängs. Delade och inspelade rutor behålls synliga. Mätningarna fortsätter. Du kan också visa rutorna från ögat i systemfältet.
 4. Namnge och spara vyn. Byt namn för att spara en kopia. **Genväg** skapar en Windows-genväg till exe-filen med vyns lokala ID. Välj Start-menyn eller en egen mapp. Öppna sparade vyer från systemfältet eller **Öppna**. Om exe-filen flyttas behöver genvägen ersättas.
 

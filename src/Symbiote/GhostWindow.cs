@@ -14,6 +14,21 @@ internal sealed class GhostWindow : Bench
     readonly List<Tile> hidden = [];
     readonly Button tuck;
     Guid? related;
+    DateTimeOffset? inspected;
+    string counter = "";
+    internal void Inspect(DateTimeOffset? time)
+    {
+        if (inspected == time) return;
+        inspected = time;
+        UpdateCounter();
+        foreach (Card card in wall.Controls)
+        {
+            card.Inspected = inspected;
+            card.Invalidate();
+        }
+    }
+    void UpdateCounter() => count.Text = inspected.HasValue
+        ? $"Historik   ·   {inspected.Value:HH:mm:ss}   ·   {wall.Controls.Count} rutor" : counter;
     internal GhostWindow(Host host, GhostProfile profile) : base("Ghost Windows", 1008, 586)
     {
         this.host = host; this.profile = profile with { Tiles = profile.Tiles.ToArray() };
@@ -29,9 +44,8 @@ internal sealed class GhostWindow : Bench
         ActionButton("Genväg…", Shortcut);
         tuck = ActionButton("Göm original", Toggle);
         Tools.SetFlowBreak(ActionButton("Ta bort vy", DeleteProfile), true);
-        search = Tool(new InputFrame("", 248, "search")).Edit;
+        search = Tool(new InputFrame("", 248, "search", placeholder: "Sök namn, text eller värde")).Edit;
         search.AccessibleName = "Sök namn, text eller värde";
-        search.PlaceholderText = "Sök namn, text eller värde";
         filter = Choices(["Alla rutor", "Aktiva larm", "Beräkningar", "Källor", "Saknar värde"], 148);
         ActionButton("Rensa filter", () => { related = null; filter.SelectedIndex = 0; search.Clear(); RefreshWall(); });
         count = Tool(new Label { Width = 308, Height = 28, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Mint, UseMnemonic = false });
@@ -135,14 +149,17 @@ internal sealed class GhostWindow : Bench
             return filter.SelectedIndex switch { 1 => Alarm(t), 2 => t.Node.Link != null, 3 => t.Node.Link == null, 4 => t.State.Current == null, _ => true };
         }
         var shown = all.Where(Match).ToArray();
-        count.Text = $"{shown.Length} / {profile.Tiles.Length} rutor" + (focus == null ? "" : "   ·   Kopplade till " + focus.Node.Name);
+        counter = $"{shown.Length} / {profile.Tiles.Length} rutor" + (focus == null ? "" : "   ·   Kopplade till " + focus.Node.Name);
         if (!wall.Controls.Cast<Card>().Select(c => c.Tile).SequenceEqual(shown))
         {
+            Inspect(null);
             wall.SuspendLayout();
             while (wall.Controls.Count > 0) wall.Controls[0].Dispose();
             foreach (var t in shown)
             {
                 var card = new Card(host, t);
+                card.MouseMove += (_, e) => Inspect(e.Button == MouseButtons.None ? card.TimeAt(e.Location) : null);
+                card.MouseLeave += (_, _) => Inspect(null);
                 card.MouseDoubleClick += (_, _) => host.Reveal(t);
                 card.MouseDown += (_, e) =>
                 {
@@ -168,11 +185,12 @@ internal sealed class GhostWindow : Bench
             }
             wall.ResumeLayout(); LayoutTiles();
         }
+        UpdateCounter();
         foreach (Card c in wall.Controls) c.Invalidate();
         if (all.Length < profile.Tiles.Length) Status.Text = "En sparad källa saknas. Öppna Välj rutor för att byta ut den.";
         else if (shown.Length == 0) Status.Text = "Inga träffar. Välj rutor eller rensa filtret.";
         else if (Status.Text == "" || Status.Text.StartsWith("Inga träffar") || Status.Text.StartsWith("En sparad"))
-            Status.Text = "Dubbelklick visar originalet. Dra mellan kort för att byta plats. Högerklick visar kopplingar och fler verktyg.";
+            Status.Text = "Peka i en graf för att jämföra samma tid. Dubbelklick visar originalet. Dra för att byta plats. Högerklick visar fler verktyg.";
     }
     void LayoutTiles()
     {
@@ -192,6 +210,19 @@ internal sealed class GhostWindow : Bench
             this.host = host; Tile = t; AccessibleName = t.Node.Name;
             BackColor = Ink; Margin = new((int)Math.Round(6 * t.DeviceDpi / 96d)); DoubleBuffered = ResizeRedraw = true; Cursor = Cursors.Hand;
         }
+        internal DateTimeOffset? Inspected;
+        float ScaleFactor => DeviceDpi / 96f;
+        bool Axes => Height / ScaleFactor >= 275 && Width / ScaleFactor > 281;
+        RectangleF Graph => Axes ? new(59, 121, Width / ScaleFactor - 84, Height / ScaleFactor - 206)
+            : new(19, 104, Width / ScaleFactor - 42, Height / ScaleFactor - 164);
+        internal DateTimeOffset? TimeAt(Point mouse)
+        {
+            if (Tile.IsDisposed || Tile.Node.Paused || (Tile.Feed?.Status ?? Tile.Status) != null ||
+                Tile.Node.View == ViewMode.Image && Tile.Picture != null) return null;
+            var data = Plot.Values(Tile);
+            int i = Plot.Hit(data, Graph, new(mouse.X / ScaleFactor, mouse.Y / ScaleFactor));
+            return i < 0 ? null : data[i].Time;
+        }
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Tile.IsDisposed) return;
@@ -209,6 +240,7 @@ internal sealed class GhostWindow : Bench
             Glyph(g, n.Link != null ? "link" : n.View == ViewMode.Image ? "capture" : "chart", 21, 20, 18, accent);
             Write(g, n.Name, new(56, 10, w - 77, 38), White, 15, true);
             var middle = new RectangleF(18, 55, w - 36, h - 109);
+            bool historical = false;
             if (fault != null) Write(g, fault, middle, Gold, 15, true, StringAlignment.Center);
             else if (n.View == ViewMode.Image && Tile.Picture is Bitmap b)
             {
@@ -218,14 +250,19 @@ internal sealed class GhostWindow : Bench
             }
             else
             {
-                bool axes = middle.Height >= 166 && w > 281;
-                var area = axes ? new RectangleF(59, 121, w - 84, h - 206) : new RectangleF(19, 104, w - 42, h - 164);
-                var focus = Plot.Draw(g, Plot.Values(Tile), area, accent, new(p.X / dpi, p.Y / dpi), axes);
-                if (focus != null) sample = focus;
-                Write(g, sample?.Number?.ToString("N2") ?? sample?.Text ?? "—", middle with { Height = 43 }, White, 32, true);
+                var data = Plot.Values(Tile);
+                historical = Inspected.HasValue && (data.Length > 0 || sample?.Number != null);
+                var focus = Plot.Draw(g, data, Graph, accent, PointF.Empty, Axes, Inspected);
+                if (historical)
+                {
+                    sample = data.Length == 1 && data[0].Time == Inspected ? data[0] : focus;
+                }
+                Write(g, sample?.Number?.ToString("N2") ?? sample?.Text ?? "—", middle with { Height = 43 }, historical ? accent : White, 32, true);
             }
             LineAt(g, Line, 17, h - 46, w - 17, h - 46);
-            Write(g, n.Rule?.Summary ?? host.Describe(n), new(17, h - 46, w - 110, 46), accent, 12.5f, true);
+            string status = historical ? sample == null ? "Saknar mätpunkt" : "Historik" :
+                Inspected.HasValue && fault == null ? "Live" : n.Rule?.Summary ?? host.Describe(n);
+            Write(g, status, new(17, h - 46, w - 110, 46), accent, 12.5f, true);
             Write(g, sample?.Time.ToString("HH:mm:ss") ?? "—", new(w - 95, h - 46, 77, 46), Muted, 12.5f, false, StringAlignment.Far);
         }
     }

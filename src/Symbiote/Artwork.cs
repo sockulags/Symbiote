@@ -58,11 +58,12 @@ internal static class Artwork
             float end = i * 15 + sway * 6, tip = 53 - k * 4 + 5 * MathF.Cos(v + i);
             if (k == 3) { end = i * 20 + 5 * sway; tip -= 20; }
             using var leg = new GraphicsPath();
-            leg.AddBezier(i * 10, 8, i * 17, 30, end - 6 * i + sway * 9, tip + 13, end, tip);
+            if (k == 3) leg.AddBezier(i * 10, 8, i * 17, 30, end - 6 * i + sway * 9, tip + 13, end, tip);
+            else leg.AddBezier(i * 10, 8, i * 16, 29, end + sway * 6, tip - 6, end, tip);
             using var gel = Wash(16, 54, deep, tint);
-            using var basePen = new Pen(gel, k == 3 ? 9 : 11) { EndCap = LineCap.Round };
+            using var basePen = new Pen(gel, k == 3 ? 9 : 11) { EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             g.DrawPath(basePen, leg);
-            using var shine = new Pen(Fade(tint, 120), 2) { EndCap = LineCap.Round };
+            using var shine = new Pen(Fade(tint, 120), 2) { EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             g.TranslateTransform(-1.5f, -1); g.DrawPath(shine, leg); g.TranslateTransform(1.5f, 1);
             Dot(g, end, tip, 3.8f, tint); Dot(g, end - 1, tip - 1, 1.7f, White);
         }
