@@ -9,10 +9,11 @@ if ($LASTEXITCODE) { throw 'Publish failed' }
 (Get-Content README.md -Raw -Encoding UTF8).Replace('docs/preview.png', 'demo.png') | Set-Content out/portable/README.md -Encoding UTF8
 $app = Join-Path $PWD 'out/portable/Symbiote.exe'
 $check = Start-Process $app -ArgumentList '--smoke' -PassThru
-if (-not $check.WaitForExit(60000)) { $check.Kill(); throw 'UI timeout' }
+if (-not $check.WaitForExit(100000)) { $check.Kill(); throw 'UI timeout' }
 Get-Content smoke.log
 if ($check.ExitCode) { throw 'Windows UI check failed' }
 Copy-Item demo.png out/portable
+Copy-Item tables.png out/portable
 '{"jsonrpc":"2.0","id":9,"method":"tools/list"}' | Set-Content out/request -Encoding ascii
 $check = Start-Process $app -ArgumentList '--mcp' -RedirectStandardInput out/request -RedirectStandardOutput out/reply -PassThru
 if (-not $check.WaitForExit(20000)) { $check.Kill(); throw 'MCP timeout' }

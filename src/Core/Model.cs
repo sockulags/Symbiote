@@ -46,6 +46,8 @@ public sealed class Snip
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "Utsnitt";
+    public Calibration? Sensor { get; set; }
+    public bool DetectAnomaly { get; set; }
     public Source? Source { get; set; }
     public Link? Link { get; set; }
     public int Demo { get; set; }

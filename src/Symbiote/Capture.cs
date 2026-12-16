@@ -181,7 +181,9 @@ internal static class Vision
         return (image.GetPixel(image.Width / 2, image.Height / 2).ToArgb() & 0xFFFFFF, hash);
     }
 
-    public static async Task<string> Read(Bitmap image)
+    public static async Task<string> Read(Bitmap image) => (await Scan(image)).Text;
+
+    public static async Task<Scan> Scan(Bitmap image)
     {
         var engine = OcrEngine.TryCreateFromUserProfileLanguages()
             ?? throw new InvalidOperationException("Installera OCR för ditt Windows-språk.");
@@ -196,6 +198,11 @@ internal static class Vision
         using var software = SoftwareBitmap.CreateCopyFromBuffer(raw.AsBuffer(), BitmapPixelFormat.Bgra8, w, h,
             BitmapAlphaMode.Ignore);
         var result = await engine.RecognizeAsync(software);
-        return result.Text.Length > 2048 ? result.Text[..2048] : result.Text;
+        return new(result.Text.Length > 2048 ? result.Text[..2048] : result.Text,
+            result.Lines.SelectMany(l => l.Words).Select(word =>
+            {
+                var r = word.BoundingRect;
+                return new Word(word.Text, r.Left / w, r.Top / h, r.Width / w, r.Height / h);
+            }).ToArray());
     }
 }

@@ -9,6 +9,18 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
     public Bitmap? Image { get; private set; }
     public string? Status { get; private set; } = "Ansluter…";
     public string? Warning { get; private set; }
+    public Scan? Scan { get; private set; }
+    public Rectangle Area
+    {
+        get
+        {
+            if (attached == null || Window == 0) return Rectangle.Empty;
+            var b = Desktop.Bounds(Window);
+            if (b.Width <= 0 || b.Height <= 0) return Rectangle.Empty;
+            var (x, y, w, h) = attached.Pixels(b.Width, b.Height);
+            return new(b.X + x, b.Y + y, w, h);
+        }
+    }
     int generation;
     int waiting;
     bool sampling;
@@ -16,6 +28,7 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
     public void Stop(string reason)
     {
         generation++;
+        Scan = null;
         capture?.Dispose();
         capture = null;
         Image?.Dispose();
@@ -94,14 +107,18 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
             var (color, hash) = Vision.Analyze(Image);
             string text = "";
             Warning = null;
+            Scan? scan = null;
             if (node.Ocr)
             {
                 using var snapshot = (Bitmap)Image.Clone();
-                try { text = await Task.Run(() => Vision.Read(snapshot)); }
+                try { scan = await Task.Run(() => Vision.Scan(snapshot)); text = scan.Text; }
                 catch { if (token == generation) Warning = "OCR saknas"; }
             }
             if (generation != token) return null;
-            return new(now, Numbers.Extract(text), text, color, hash);
+            Scan = scan;
+            var value = node.Sensor is Calibration sensor && Image != null ? Instruments.Measure(Image, sensor) : Numbers.Extract(text);
+            if (node.Sensor != null) text = value?.ToString("0.##") ?? "";
+            return new(now, value, text, color, hash);
         }
         catch (Exception ex)
         {

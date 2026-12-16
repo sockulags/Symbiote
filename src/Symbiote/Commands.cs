@@ -25,6 +25,9 @@ internal sealed partial class Host
         m.Items.Clear();
         m.Add("Nytt utsnitt     Win + Skift + X", () => Select());
         m.Add("Nytt utsnitt som följer en kontroll", () => Select(follow: true));
+        m.Add("Frys skärm   Ctrl + Win + Skift + F", Freeze);
+        m.Add("Stitch och Visual SQL…", () => Tables());
+        if (tiles.Count > 0) m.Add("Distill   ·   Exportera verktyg…", () => Distill());
         m.Add("Starta demo", Demo);
         m.Add("Visa alla och återställ klick", () =>
         {
@@ -85,6 +88,7 @@ internal sealed partial class Host
             else if (!replace.IsDisposed)
             {
                 replace.Node.Source = source;
+                replace.Node.Sensor = null;
                 ResetSource(replace);
                 replace.Feed!.Replace(window);
                 Notify("Ny källa", "Historik, delning och automatisk kopiering återställdes i berörda rutor.");
@@ -212,6 +216,7 @@ internal sealed partial class Host
         var n = t.Node;
         var m = Design.Menu();
         m.Closed += (_, _) => keys.BeginInvoke(m.Dispose);
+        m.Add("Verktyg   ·   Freeze, Stitch, Lab…", () => Extras(t));
         m.Add("Regel eller vy…", () => Instruct(t));
         m.Add("Koppla till…", () => Link(t, Cursor.Position));
         m.Add("Kopiera     Ctrl + C", () => Copy(t));
@@ -260,6 +265,7 @@ internal sealed partial class Host
         m.Add("Historik i minnet", () =>
         {
             n.Track = !n.Track;
+            if (!n.Track) n.DetectAnomaly = false;
             if (!n.Track && n.Rule?.Minutes > 0) { n.Rule = null; Notify("Historik av", "Tidsregeln är borttagen."); }
             t.State.Clear();
             Save();

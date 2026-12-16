@@ -23,6 +23,7 @@ internal sealed partial class Host : ApplicationContext
     void ResetSource(Tile changed)
     {
         sourceRevision++;
+        ForgetExtras(changed);
         var affected = new HashSet<Guid> { changed.Node.Id };
         foreach (var t in tiles.Values)
         {
@@ -36,10 +37,11 @@ internal sealed partial class Host : ApplicationContext
         proposals.Clear();
     }
 
-    internal Host(string? testFile = null)
+    internal Host(string? testFile = null, string? portable = null)
     {
         if (testFile != null) file = testFile;
-        keys = new KeysWindow(() => Select());
+        if (portable != null) file = portable;
+        keys = new KeysWindow(() => Select(), Freeze);
         tray = new NotifyIcon
         {
             Icon = Design.MakeIcon(),
@@ -60,20 +62,23 @@ internal sealed partial class Host : ApplicationContext
 
     sealed class KeysWindow : Control
     {
-        readonly Action select;
+        readonly Action select, freeze;
         internal readonly bool Active;
-        public KeysWindow(Action select)
+        public KeysWindow(Action select, Action freeze)
         {
             this.select = select;
+            this.freeze = freeze;
+            Desktop.RegisterHotKey(Handle, 2, 0x400E, (uint)Keys.F);
             Active = Desktop.RegisterHotKey(Handle, 1, 0x400C, (uint)Keys.X);
         }
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == Desktop.Hotkey) BeginInvoke(select);
+            if (m.Msg == Desktop.Hotkey) BeginInvoke(m.WParam == 2 ? freeze : select);
             base.WndProc(ref m);
         }
         protected override void Dispose(bool disposing)
         {
+            if (disposing && IsHandleCreated) Desktop.UnregisterHotKey(Handle, 2);
             if (disposing && Active && IsHandleCreated) Desktop.UnregisterHotKey(Handle, 1);
             base.Dispose(disposing);
         }
@@ -131,6 +136,7 @@ internal sealed partial class Host : ApplicationContext
             Notify("Utsnittet används", "Ta först bort rutorna som använder det i en beräkning.");
             return;
         }
+        ForgetExtras(t);
         tiles.Remove(t.Node.Id);
         t.Dispose();
         Save();
@@ -140,7 +146,13 @@ internal sealed partial class Host : ApplicationContext
     {
         foreach (var t in tiles.Values)
         {
-            if (t.Feed?.Refresh() == true || t.Visible) t.Invalidate();
+            bool fresh = t.Feed?.Refresh() == true;
+            if (fresh && t.Recorder != null && t.Feed?.Image is Bitmap b)
+            {
+                try { t.Recorder.Push(b, DateTimeOffset.Now, t.State.Current?.Text ?? ""); }
+                catch (Exception e) { t.Recorder = null; Notify("Black Box", e.Message); }
+            }
+            if (fresh || t.Visible) t.Invalidate();
         }
         if (Environment.TickCount64 < next) return;
         next = Environment.TickCount64 + 1000;
@@ -184,11 +196,20 @@ internal sealed partial class Host : ApplicationContext
                 if (n.Paused || reading == null) t.State.Invalidate();
                 else if (t.State.Update(n, reading))
                 {
+                    t.Recorder?.Alert(now);
                     t.Flash = now.AddSeconds(4);
                     Notify(n.Name, n.Rule!.Summary);
                     if (n.Sound) System.Media.SystemSounds.Exclamation.Play();
                     if (n.CopyOnAlert) Copy(t);
                 }
+                bool anomaly = n.DetectAnomaly && !n.Paused && reading?.Number != null && Insights.Predict(t.State.History)?.Unusual == true;
+                if (anomaly && !t.Anomaly)
+                {
+                    Notify(n.Name, "Avviker minst tre standardavvikelser från tidigare mätningar.");
+                    t.Recorder?.Alert(now);
+                    t.Flash = now.AddSeconds(4);
+                }
+                t.Anomaly = anomaly;
             }
         }
         finally { busy = false; }

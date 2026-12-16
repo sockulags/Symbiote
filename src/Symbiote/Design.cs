@@ -138,6 +138,12 @@ internal sealed class Studio : Form
         box.SelectedIndex = index;
         return box;
     }
+    public CheckedListBox Items(string[] choices)
+    {
+        var list = Put(new CheckedListBox { BackColor = Design.Panel, ForeColor = Design.White, CheckOnClick = true, BorderStyle = BorderStyle.None }, 160);
+        list.Items.AddRange(choices);
+        return list;
+    }
     public Button Button(string label, Action action, bool primary = false)
     {
         var b = Put(new Button

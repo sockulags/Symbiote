@@ -9,6 +9,9 @@ internal sealed class Tile : Form
     public readonly Snip Node;
     public readonly Feed? Feed;
     public readonly MonitorState State = new();
+    internal Recorder? Recorder;
+    internal bool Anomaly;
+    internal void RememberTrend() => host.Save();
     public bool Shared;
     public bool Passes;
     public string? Status;
@@ -138,7 +141,7 @@ internal sealed class Tile : Form
         g.FillRectangle(panel, 0, 0, Width, TopBar);
         Eye(g, new(S(11), S(6), S(24), S(24)), accent, p, Environment.TickCount64 % 5100 < 145);
         Design.Text(g, Node.Name, new(S(44), 0, Width - S(148), TopBar), White, 9.5f, true);
-        Design.Text(g, Shared ? "MCP" : Node.Demo != 0 ? "DEMO" : status == null ? "LIVE" : "VILA",
+        Design.Text(g, Recorder != null ? (Shared ? "REC+" : "REC") : Shared ? "MCP" : Node.Demo != 0 ? "DEMO" : status == null ? "LIVE" : "VILA",
             new(Width - S(96), 0, S(52), TopBar), accent, 8, true, TextFormatFlags.Right);
         Design.Text(g, "•••", new(Width - S(32), 0, S(30), TopBar), White, 10, true);
 

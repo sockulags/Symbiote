@@ -7,6 +7,14 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Contains("--check-package"))
+        {
+            var json = File.ReadAllText(Environment.ProcessPath + ".symbiote.json");
+            var list = Graph.Order(System.Text.Json.JsonSerializer.Deserialize<List<Snip>>(json)!);
+            if (list.Count == 0) return 1;
+            ApplicationConfiguration.Initialize();
+            return Host.CheckPackage(list);
+        }
         if (args.Contains("--mcp"))
         {
             Bridge.Run().GetAwaiter().GetResult();
@@ -18,13 +26,27 @@ internal static class Program
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             return Smoke();
         }
-        using var mutex = new Mutex(true, @"Local\Symbiote.Desktop", out var first);
+        string? portable = null;
+        string config = Environment.ProcessPath + ".symbiote.json";
+        string suffix = "";
+        if (File.Exists(config))
+        {
+            suffix = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(config)))[..16];
+            portable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Symbiote", suffix + ".json");
+            if (!File.Exists(portable))
+            {
+                if (MessageBox.Show("Öppna exporten och anslut till sparade källfönster? Öppna bara en konfiguration du litar på.", "Symbiote · Distill", MessageBoxButtons.YesNo) != DialogResult.Yes) return 0;
+                Directory.CreateDirectory(Path.GetDirectoryName(portable)!);
+                File.Copy(config, portable);
+            }
+        }
+        using var mutex = new Mutex(true, @"Local\Symbiote.Desktop" + suffix, out var first);
         if (!first)
         {
             MessageBox.Show("Symbiote körs redan. Dubbelklicka på ögat i systemfältet.", "Symbiote");
             return 0;
         }
-        using var host = new Host();
+        using var host = new Host(portable: portable);
         Application.Run(host);
         return 0;
     }
@@ -109,6 +131,16 @@ internal static class Program
                     if (Numbers.Extract(text) != 12345) throw new Exception("OCR received: " + text);
                     File.AppendAllText(log, "OCR number OK\n");
                 }
+                using var field = new TextBox { Name = "ReflexField", Text = "AB-120", Bounds = new Rectangle(50, 175, 300, 30) };
+                target.Controls.Add(field);
+                target.Activate();
+                await Task.Delay(180);
+                var pos = field.PointToScreen(new Point(18, 6));
+                var crop = new RegionSpec((pos.X - rect.Left) / (double)rect.Width, (pos.Y - rect.Top) / (double)rect.Height, 16d / rect.Width, 8d / rect.Height);
+                var key = await Task.Run(() => Desktop.Detect(hwnd, crop)) ?? throw new Exception("Test field not found");
+                await Task.Run(() => Desktop.Edit(hwnd, key, "AB-130", "AB-120"));
+                if (field.Text != "AB-130") throw new Exception("Reflex field failed");
+                File.AppendAllText(log, "Reflex UI Automation OK\n");
                 await Host.TestWorkspace(log);
                 result = 0;
             }

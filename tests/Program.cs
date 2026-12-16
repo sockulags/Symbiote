@@ -69,4 +69,48 @@ catch (InvalidOperationException) { Check(true, "Unshared second source rejected
 Bridge.Execute(new("propose_widget", a.Id, "chart", "Cost", b.Id, "subtract"),
     [(a, state), (b, state)], p => proposal = p);
 Check(proposal?.Formula == new Link(a.Id, Operation.Subtract, b.Id) && proposal.Name == "Cost", "Agent widget formula");
+var transform = Transform.Learn("ABC-150", "id=150&limit=5");
+Check(transform?.Apply("ABC-342") == "id=342&limit=5", "Reflex learned numeric expression");
+Check(transform?.Apply("Missing") == null && Transform.Learn("A", "ABBBA") == null, "Reflex rejects ambiguous examples");
+Check(Transform.Learn("abc", "ID: ABC")?.Apply("abd") == "ID: ABD", "Reflex case and prefix");
+var customers = Sheet.Paste("Kunder", "OrgNr\tKund\n001\tA\n002\tB");
+customers.Ingest([new(["OrgNr", "Kund"], 0, .1), new(["002", "B"], .3, .1), new(["003", "C"], .6, .1)]);
+Check(customers.Rows.Count == 3 && customers.Duplicates == 1, "Stitch deduplicates overlap and header");
+Check(customers.Follow("002")?.Top == .3 && customers.Follow("001") == null, "Follow Me visible only");
+customers.Ingest([new(["003", "D"], 0, .1), new(["003", "D"], .3, .1)]);
+Check(customers.Review.Contains("003") && customers.Follow("003") == null, "Ambiguous position blocked");
+customers.Correct("003", 1, "E");
+Check(customers.Rows["003"][1] == "E" && customers.Review.Count == 0, "Stitch manual correction");
+var bills = Sheet.Paste("Fakturor", "OrgNr\tKronor\n003\t500\n001\t720");
+Dictionary<string, GridData> db = new() { [customers.Name] = customers.Snapshot(), [bills.Name] = bills.Snapshot() };
+var resultSet = VisualSql.Run(db, VisualSql.Join(customers, bills, 1, false));
+Check(resultSet.Lookup()["001"] == "720" && resultSet.Lookup()["002"] == "", "Ghost lookup by ID");
+Check(VisualSql.Run(db, VisualSql.Join(customers, bills, 1, true)).Rows.Single()[0] == "002", "Missing customers SQL");
+Check(VisualSql.Run(db, "SELECT SUM(Kronor) FROM Fakturor").Rows[0][0] == "1220", "SQLite numeric aggregation");
+foreach (var forbidden in new[] { "DROP TABLE Kunder", "SELECT 1; DELETE FROM Kunder", "SELECT load_extension('invalid')", "WITH t AS (SELECT 1) DELETE FROM Kunder" })
+{
+    try { VisualSql.Run(db, forbidden); throw new Exception("Unexpected SQL success"); }
+    catch (Exception e) when (e is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException) { Check(true, "Read-only SQL " + forbidden[..5]); }
+}
+var temp = Directory.CreateTempSubdirectory();
+try
+{
+    foreach (var ext in new[] { "csv", "xml", "sqlite", "json" })
+    {
+        var path = Path.Combine(temp.FullName, "output." + ext);
+        VisualSql.Export(path, resultSet);
+        Check(new FileInfo(path).Length > 12, "Export " + ext);
+    }
+}
+finally { temp.Delete(true); }
+var history = Enumerable.Range(0, 100).Select(i => At(i, 100 + i)).ToArray();
+var predicted = Insights.Predict(history, 259);
+Check(predicted != null && Math.Abs(predicted.SlopePerMinute - 60) < .001 && Math.Abs(predicted.MinutesToTarget!.Value - 1) < .01, "Linear forecast");
+Check(Insights.Predict(history.Append(At(101, 1000)))?.Unusual == true, "Anomaly baseline excludes current sample");
+var rng = new Random(118);
+var noise = Enumerable.Range(0, 110).Select(i => At(i, rng.NextDouble())).ToArray();
+var delayed = noise.Select((r, i) => At(i + 7, -r.Number!.Value)).ToArray();
+Check(Insights.Compare(noise, delayed) is { LagSeconds: 7, Pairs: 110, Correlation: < -.99 }, "Lagged negative association");
+Check(Insights.Compare(history.Take(3), history) == null, "No association on insufficient samples");
+Check(Package.Select([b, a, c, d], [c.Id]).Count == 3, "Distill includes transitive sources only");
 Console.WriteLine($"{count} checks passed");

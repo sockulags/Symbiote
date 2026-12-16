@@ -6,7 +6,7 @@ using System.Windows.Automation;
 
 namespace Symbiote;
 
-internal static class Desktop
+internal static partial class Desktop
 {
     internal const int Hotkey = 0x0312;
     [DllImport("user32.dll")] internal static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
