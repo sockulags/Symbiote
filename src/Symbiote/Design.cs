@@ -51,8 +51,11 @@ internal static class Design
 
     internal static ContextMenuStrip Menu() => new()
     {
-        BackColor = Panel, ForeColor = White, Font = new Font("Segoe UI", 10),
-        Renderer = new DarkRenderer(), Padding = new Padding(3)
+        BackColor = Panel,
+        ForeColor = White,
+        Font = new Font("Segoe UI", 10),
+        Renderer = new DarkRenderer(),
+        Padding = new Padding(3)
     };
 
     sealed class DarkRenderer : ToolStripProfessionalRenderer
@@ -115,21 +118,36 @@ internal sealed class Studio : Form
         Put(new Label { Text = text, ForeColor = color ?? Design.Muted, UseMnemonic = false }, h);
     public TextBox Field(string text) => Put(new TextBox
     {
-        Text = text, BackColor = Design.Panel, ForeColor = Design.White, BorderStyle = BorderStyle.FixedSingle,
-        Font = new Font("Segoe UI", 12), MaxLength = 300
+        Text = text,
+        BackColor = Design.Panel,
+        ForeColor = Design.White,
+        BorderStyle = BorderStyle.FixedSingle,
+        Font = new Font("Segoe UI", 12),
+        MaxLength = 300
     }, 30);
     public ComboBox Pick(string[] options, int index = 0)
     {
-        var box = Put(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-            BackColor = Design.Panel, ForeColor = Design.White }, 30);
+        var box = Put(new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Design.Panel,
+            ForeColor = Design.White
+        }, 30);
         box.Items.AddRange(options);
         box.SelectedIndex = index;
         return box;
     }
     public Button Button(string label, Action action, bool primary = false)
     {
-        var b = Put(new Button { Text = label, BackColor = primary ? Design.Mint : Design.Panel,
-            ForeColor = primary ? Design.Ink : Design.White, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand }, 40);
+        var b = Put(new Button
+        {
+            Text = label,
+            BackColor = primary ? Design.Mint : Design.Panel,
+            ForeColor = primary ? Design.Ink : Design.White,
+            FlatStyle = FlatStyle.Flat,
+            Cursor = Cursors.Hand
+        }, 40);
         b.FlatAppearance.BorderSize = 0;
         b.Click += (_, _) => { Close(); action(); };
         if (primary) AcceptButton = b;

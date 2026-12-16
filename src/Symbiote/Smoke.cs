@@ -19,7 +19,9 @@ internal sealed partial class Host
             host.Serve();
             var rpc = JsonSerializer.Serialize(new
             {
-                jsonrpc = "2.0", id = 1, method = "tools/call",
+                jsonrpc = "2.0",
+                id = 1,
+                method = "tools/call",
                 @params = new
                 {
                     name = "propose_widget",
@@ -54,6 +56,11 @@ internal sealed partial class Host
             b.DrawToBitmap(bitmap, new(384, 22, 340, 210));
             c.DrawToBitmap(bitmap, new(203, 246, 340, 210));
             bitmap.Save("demo.png", System.Drawing.Imaging.ImageFormat.Png);
+            c.Shared = c.Node.CopyOnAlert = true;
+            host.ResetSource(a);
+            if (a.Shared || c.Shared || c.Node.CopyOnAlert || c.State.History.Any() || !b.Shared)
+                throw new Exception("Stale sharing after a source change");
+            File.AppendAllText(log, "Sharing reset OK\n");
             File.AppendAllText(log, "Demo rendering and live calculation OK\n");
         }
         finally { host.Quit(false); }

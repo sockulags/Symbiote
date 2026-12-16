@@ -96,13 +96,15 @@ public static class Bridge
 
     static object Tool(string name, string description, params string[] required) => new
     {
-        name, description,
+        name,
+        description,
         inputSchema = new
         {
             type = "object",
             properties = (name == "propose_widget" ? required.Concat(["title", "otherId", "operation"]) : required)
                 .ToDictionary(s => s, s => new { type = "string" }),
-            required, additionalProperties = false
+            required,
+            additionalProperties = false
         }
     };
 
@@ -145,32 +147,35 @@ public static class Bridge
                     };
                     break;
                 case "tools/call":
-                {
-                    var p = msg.GetProperty("params");
-                    var name = p.GetProperty("name").GetString()!;
-                    Guid guid = default;
-                    string? input = null, title = null, operation = null;
-                    Guid? other = null;
-                    if (name != "list_snips")
                     {
-                        var args = p.GetProperty("arguments");
-                        guid = args.GetProperty("id").GetGuid();
-                        if (args.TryGetProperty("input", out var text)) input = text.GetString();
-                        if (args.TryGetProperty("title", out var label)) title = label.GetString();
-                        if (args.TryGetProperty("otherId", out var second)) other = second.GetGuid();
-                        if (args.TryGetProperty("operation", out var op)) operation = op.GetString();
+                        var p = msg.GetProperty("params");
+                        var name = p.GetProperty("name").GetString()!;
+                        Guid guid = default;
+                        string? input = null, title = null, operation = null;
+                        Guid? other = null;
+                        if (name != "list_snips")
+                        {
+                            var args = p.GetProperty("arguments");
+                            guid = args.GetProperty("id").GetGuid();
+                            if (args.TryGetProperty("input", out var text)) input = text.GetString();
+                            if (args.TryGetProperty("title", out var label)) title = label.GetString();
+                            if (args.TryGetProperty("otherId", out var second)) other = second.GetGuid();
+                            if (args.TryGetProperty("operation", out var op)) operation = op.GetString();
+                        }
+                        string data;
+                        try { data = await (forward ?? Forward)(new(name, guid, input, title, other, operation)); }
+                        catch (Exception e) when (e is TimeoutException or IOException or OperationCanceledException or UnauthorizedAccessException)
+                        {
+                            data = """{"error":"Start Symbiote and enable MCP sharing in a snippet menu."}""";
+                        }
+                        using var response = JsonDocument.Parse(data);
+                        result = new
+                        {
+                            content = new[] { new { type = "text", text = data } },
+                            isError = response.RootElement.TryGetProperty("error", out _)
+                        };
+                        break;
                     }
-                    string data;
-                    try { data = await (forward ?? Forward)(new(name, guid, input, title, other, operation)); }
-                    catch (Exception e) when (e is TimeoutException or IOException or OperationCanceledException or UnauthorizedAccessException)
-                    {
-                        data = """{"error":"Start Symbiote and enable MCP sharing in a snippet menu."}""";
-                    }
-                    using var response = JsonDocument.Parse(data);
-                    result = new { content = new[] { new { type = "text", text = data } },
-                        isError = response.RootElement.TryGetProperty("error", out _) };
-                    break;
-                }
                 default: return Error(-32601, "Method not found");
             }
             return JsonSerializer.Serialize(new { jsonrpc = "2.0", id, result });

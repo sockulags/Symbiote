@@ -4,6 +4,8 @@
 
 Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Förhandsversion 0.4.
 
+![Windows-demon med simulerade värden, mätare och en beräknad differens](docs/preview.png)
+
 ## Kom igång
 
 1. Hämta **Symbiote-win-x64** från en godkänd [Windows-körning](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml). Packa upp och starta Symbiote.exe på Windows 10 version 2004 eller senare, helst Windows 11. .NET följer med. Bygget är osignerat.
@@ -69,6 +71,6 @@ Arbetsytan sparas i %LOCALAPPDATA%\Symbiote\workspace.json i klartext, inklusive
 
 ## Bygga
 
-.NET 10 SDK och Windows x64 för hela körningen. Kör ./build.ps1 i PowerShell 7. Skriptet bygger, kör kontroller, publicerar en fristående exe, testar ett Windows-fönster och kontrollerar MCP över stdio. Bildtestet hoppas över om Windows rapporterar att fångst saknas. Läs smoke.log i byggloggen. På Linux kan du korskompilera med dotnet build -c Release och köra kärntesterna med dotnet run --project tests.
+.NET 10 SDK och Windows x64 för hela körningen. Kör ./build.ps1 i PowerShell 7. Skriptet bygger, kör kontroller, publicerar en fristående exe, testar ett Windows-fönster och kontrollerar MCP över stdio. Windows-testet följer en flyttad kontroll, läser ett tal via OCR, skapar en graf med en MCP-klient och återställer en temporär arbetsyta. Bildtestet hoppas över om Windows rapporterar att fångst saknas och OCR-testet hoppas över om inget språk finns. Läs smoke.log i byggloggen. På Linux kan du korskompilera med dotnet build -c Release och köra kärntesterna med dotnet run --project tests.
 
 Kärnan i src/Core är plattformsoberoende. Gränssnittet är WinForms med egen rendering. Bildmotorn använder Direct3D 11 och Windows Graphics Capture. Den kopierar hela källfönstret före beskärning, så stora eller många rutor kan bli resurskrävande. Detta är en tidig version för manuell utvärdering.

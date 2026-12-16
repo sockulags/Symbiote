@@ -72,16 +72,22 @@ internal sealed partial class Host
             {
                 var rect = Screen.FromRectangle(area).WorkingArea;
                 int width = Math.Clamp(area.Width, 300, 680);
-                Add(new Snip { Name = source.Process + "  ·  " + (tiles.Count + 1), Source = source,
+                Add(new Snip
+                {
+                    Name = source.Process + "  ·  " + (tiles.Count + 1),
+                    Source = source,
                     X = area.Right + width + 15 < rect.Right ? area.Right + 15 : area.Left - width - 15,
-                    Y = area.Top, Width = width, Height = Math.Clamp(70 + area.Height * width / area.Width, 150, 500) }, window);
+                    Y = area.Top,
+                    Width = width,
+                    Height = Math.Clamp(70 + area.Height * width / area.Width, 150, 500)
+                }, window);
             }
             else if (!replace.IsDisposed)
             {
                 replace.Node.Source = source;
-                replace.Shared = false;
+                ResetSource(replace);
                 replace.Feed!.Replace(window);
-                replace.State.Clear();
+                Notify("Ny källa", "Historik, delning och automatisk kopiering återställdes i berörda rutor.");
                 Save();
             }
         }
@@ -120,8 +126,15 @@ internal sealed partial class Host
         {
             var other = options[right.SelectedIndex];
             if (left.IsDisposed || other.IsDisposed) return;
-            Add(new Snip { Name = name.Text, Link = new(left.Node.Id, (Operation)op.SelectedIndex, other.Node.Id),
-                X = (left.Left + other.Left) / 2, Y = Math.Max(left.Bottom, other.Bottom) + 10, Height = 210, View = ViewMode.Chart });
+            Add(new Snip
+            {
+                Name = name.Text,
+                Link = new(left.Node.Id, (Operation)op.SelectedIndex, other.Node.Id),
+                X = (left.Left + other.Left) / 2,
+                Y = Math.Max(left.Bottom, other.Bottom) + 10,
+                Height = 210,
+                View = ViewMode.Chart
+            });
         }, true);
         d.ShowDialog(left);
     }
@@ -148,6 +161,11 @@ internal sealed partial class Host
     void Apply(Tile t, Instruction plan)
     {
         var n = t.Node;
+        if (n.Source == null && plan.Rule?.Signal is Signal.Change or Signal.Red or Signal.Green or Signal.Blue)
+        {
+            Notify("Kräver ett bildutsnitt", "Prova en talgräns eller ”texten ändras” på beräknade värden.");
+            return;
+        }
         if (plan.View is ViewMode v) n.View = v;
         if (plan.Rule is Rule r) { n.Rule = r; t.State.Invalidate(); }
         if (n.View == ViewMode.Chart || n.Rule?.Minutes > 0) n.Track = true;
@@ -183,6 +201,8 @@ internal sealed partial class Host
     void Pass(Tile tile, bool value)
     {
         tile.Passes = value;
+        // WinForms enables layered windows and sets their alpha when opacity is below one.
+        tile.Opacity = value ? Math.Min(.995, tile.Node.Opacity) : tile.Node.Opacity;
         Desktop.PassThrough(tile.Handle, value);
         if (value) Notify("Klick går igenom rutan", "Återställ i systemfältet genom att välja rutan.");
     }
@@ -200,14 +220,16 @@ internal sealed partial class Host
             using var d = new Studio("Utseende");
             var name = d.Field(n.Name);
             d.Caption("Vy", 22);
-            var view = d.Pick(["Bild", "Värde", "Graf", "Mätare 0–100"], (int)n.View);
+            int first = n.Source == null ? 1 : 0;
+            string[] modes = ["Bild", "Värde", "Graf", "Mätare 0–100"];
+            var view = d.Pick(modes[first..], (int)n.View - first);
             d.Caption("Opacitet", 22);
             var opacity = d.Pick(["100 %", "85 %", "70 %", "55 %", "40 %"], (int)Math.Round((1 - n.Opacity) / .15));
             d.Button("Spara", () =>
             {
                 if (name.Text.Trim().Length > 0) t.Text = n.Name = name.Text.Trim();
                 t.Opacity = n.Opacity = 1 - opacity.SelectedIndex * .15;
-                Apply(t, new(null, (ViewMode)view.SelectedIndex));
+                Apply(t, new(null, (ViewMode)(view.SelectedIndex + first)));
             }, true);
             d.ShowDialog(t);
         });

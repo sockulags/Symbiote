@@ -37,7 +37,9 @@ internal static class Program
         int result = 1;
         using var target = new Form
         {
-            Size = new Size(480, 300), Text = "Symbiote test", BackColor = Color.Lime,
+            Size = new Size(480, 300),
+            Text = "Symbiote test",
+            BackColor = Color.Lime,
             StartPosition = FormStartPosition.CenterScreen
         };
         target.Shown += async (_, _) =>

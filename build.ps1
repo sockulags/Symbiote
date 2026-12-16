@@ -6,13 +6,13 @@ dotnet run --project tests -c Release --no-build
 if ($LASTEXITCODE) { throw 'Test failure' }
 dotnet publish src/Symbiote -r win-x64 -c Release --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o out/portable
 if ($LASTEXITCODE) { throw 'Publish failed' }
-Copy-Item README.md out/portable
+(Get-Content README.md -Raw -Encoding UTF8).Replace('docs/preview.png', 'demo.png') | Set-Content out/portable/README.md -Encoding UTF8
 $app = Join-Path $PWD 'out/portable/Symbiote.exe'
 $check = Start-Process $app -ArgumentList '--smoke' -PassThru
 if (-not $check.WaitForExit(60000)) { $check.Kill(); throw 'UI timeout' }
 Get-Content smoke.log
-Copy-Item demo.png out/portable
 if ($check.ExitCode) { throw 'Windows UI check failed' }
+Copy-Item demo.png out/portable
 '{"jsonrpc":"2.0","id":9,"method":"tools/list"}' | Set-Content out/request -Encoding ascii
 $check = Start-Process $app -ArgumentList '--mcp' -RedirectStandardInput out/request -RedirectStandardOutput out/reply -PassThru
 if (-not $check.WaitForExit(20000)) { $check.Kill(); throw 'MCP timeout' }

@@ -17,6 +17,24 @@ internal sealed partial class Host : ApplicationContext
     readonly Queue<Proposal> proposals = new();
     bool busy, selecting, quitting, dirty, serving;
     long next;
+    int sourceRevision;
+
+    // A replacement may change sensitivity as well as units. Invalidate the whole downstream chain.
+    void ResetSource(Tile changed)
+    {
+        sourceRevision++;
+        var affected = new HashSet<Guid> { changed.Node.Id };
+        foreach (var t in tiles.Values)
+        {
+            if (t.Node.Link is Link link && (affected.Contains(link.Left) || affected.Contains(link.Right)))
+                affected.Add(t.Node.Id);
+            if (!affected.Contains(t.Node.Id)) continue;
+            t.State.Clear();
+            t.Shared = false;
+            t.Node.CopyOnAlert = false;
+        }
+        proposals.Clear();
+    }
 
     internal Host(string? testFile = null)
     {
@@ -24,7 +42,9 @@ internal sealed partial class Host : ApplicationContext
         keys = new KeysWindow(() => Select());
         tray = new NotifyIcon
         {
-            Icon = Design.MakeIcon(), Visible = true, Text = "Symbiote  ·  Nytt utsnitt",
+            Icon = Design.MakeIcon(),
+            Visible = true,
+            Text = "Symbiote  ·  Nytt utsnitt",
             ContextMenuStrip = Design.Menu()
         };
         tray.DoubleClick += (_, _) => Select();
@@ -134,13 +154,14 @@ internal sealed partial class Host : ApplicationContext
         try
         {
             var now = DateTimeOffset.Now;
+            var revision = sourceRevision;
             var list = tiles.Values.ToArray();
             var results = await Task.WhenAll(list.Select(async t =>
             {
                 if (t.Node.Paused || t.IsDisposed || t.Feed == null) return null;
                 return await t.Feed.Sample(now);
             }));
-            if (quitting) return;
+            if (quitting || revision != sourceRevision) return;
             for (int i = 0; i < list.Length; i++)
             {
                 var t = list[i];
@@ -189,7 +210,7 @@ internal sealed partial class Host : ApplicationContext
 
     void Share(Tile t)
     {
-        if (t.Shared) { t.Shared = false; return; }
+        if (t.Shared) { t.Shared = false; proposals.Clear(); return; }
         if (MessageBox.Show(t, "Tillåt lokala klienter med ditt Windows-konto att läsa namn, aktuell OCR-text, " +
             "färg och upp till 120 tal från denna ruta tills delningen stängs eller appen avslutas? " +
             "Din agent kan skicka data till sin modellleverantör.", "Dela via MCP",
@@ -225,8 +246,16 @@ internal sealed partial class Host : ApplicationContext
     void Accept(Tile t, Proposal p)
     {
         if (p.Formula == null) Apply(t, p.Instruction);
-        else Add(new Snip { Name = p.Name, View = p.Instruction.View!.Value, Link = p.Formula,
-            X = t.Left, Y = t.Bottom + 12, Width = t.Width, Height = 210 });
+        else Add(new Snip
+        {
+            Name = p.Name,
+            View = p.Instruction.View!.Value,
+            Link = p.Formula,
+            X = t.Left,
+            Y = t.Bottom + 12,
+            Width = t.Width,
+            Height = 210
+        });
     }
 
     void Review()
