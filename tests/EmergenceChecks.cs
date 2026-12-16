@@ -9,6 +9,12 @@ internal static class EmergenceChecks
             try { action(); throw new Exception("Expected error: " + test); }
             catch (T) { check(true, test); }
         }
+        AlarmHistory regular = new("A", [0, 60, 120, 180, 240, 300, 360]);
+        AlarmHistory other = new("B", [1, 61, 122, 180, 241, 301, 361]);
+        var findings = AlertPatterns.Find([regular, other]);
+        check(findings.Length == 3 && findings.Any(t => t.Contains("7 tillfällen")), "Coincident and periodic alerts");
+        check(AlertPatterns.Find([regular with { Seconds = [0, 60, 120, 180, 240, 300, 312] }]).Length == 0, "Final interval must confirm the pattern");
+        check(AlertPatterns.Find([regular, other with { Seconds = [0, 1, 2, 60, 61, 62] }]).Length == 1, "Bursts do not inflate alarm matches");
         var x = new Snip { Name = "x" }; var y = new Snip { Name = "y" }; var z = new Snip { Name = "z" };
         Reading At(int i, double v) => Reading.Numeric(DateTimeOffset.UnixEpoch.AddSeconds(i), v);
         Reading[] Log(int channel) => Enumerable.Range(0, 360).Select(i => At(i, Demonstration.Value(channel, i))).ToArray();
@@ -54,6 +60,8 @@ internal static class EmergenceChecks
         check(observer.Prioritize([weak]) == null && observer.Prioritize([weak with { Weight = 9 }]) != null, "Feedback never silences alarms");
         observer.Forget();
         check(observer.Prioritize([weak]) == weak, "Forget local feedback");
+        for (int i = 0; i < 12; i++) observer.Passed(weak);
+        check(observer.Preference(weak) == -1 && observer.Prioritize([weak]) == weak, "Repeated unread tips lose priority but remain available");
         Evidence[] facts = [new("private-name", [new(DateTimeOffset.UnixEpoch, 72.5, "private-text")],
             [new(DateTimeOffset.UnixEpoch, x.Id, "private", "private", "secret")])];
         var redacted = Council.Brief(facts, false);
@@ -63,5 +71,22 @@ internal static class EmergenceChecks
         var report = Council.Summarize(["Kategori: data\nHypotes: A\nTest: B", "Kategori: DATA\r\nMotbevis: C", ""]);
         check(report.Contains("2 × data") && report.Contains("Codex   /   B") && report.Contains("Claude Code   /   C") && report.Contains("2 av 3"), "Compare independent responses, preserving disagreements");
         check(Council.Summarize(["plain", "", ""]).Contains("utan kategori"), "No manufactured consensus from missing fields");
+    }
+    internal static async Task Client(Action<bool, string> check)
+    {
+        string exe = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Tests.exe" : "Tests");
+        const string input = "Bläck & kötryck \"$case\" | <test>\r\n%XYZ%";
+        for (int i = 0; i < 2; i++)
+        {
+            string response = await LocalClient.Ask(i, exe, input, default);
+            check(response == (i == 0 ? "exec|" : "-p|") + "0|" + input, $"Role {i} stdin, Unicode, isolated working directory and clean stdout");
+        }
+        try { await LocalClient.Ask(1, exe, "fail", default); throw new Exception("Failed client accepted"); }
+        catch (InvalidOperationException) { check(true, "CLI non-zero exit rejected"); }
+        try { await LocalClient.Ask(0, exe, "oversized", default); throw new Exception("Oversized client reply accepted"); }
+        catch (InvalidDataException) { check(true, "CLI oversized response rejected"); }
+        using var cts = new CancellationTokenSource(600);
+        try { await LocalClient.Ask(0, exe, "timeout", cts.Token); throw new Exception("Client timeout ignored"); }
+        catch (OperationCanceledException) { check(true, "CLI timeout and cancellation"); }
     }
 }

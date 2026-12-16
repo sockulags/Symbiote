@@ -2,7 +2,7 @@
 
 [![Windows](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml/badge.svg)](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml)
 
-Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Version 1.0.0 för Windows x64.
+Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Version 1.1.0 för Windows x64.
 
 ![Windows-demon med simulerade värden, mätare och en beräknad differens](docs/preview.png)
 
@@ -14,13 +14,62 @@ Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en
 4. Flytta med musen, skala med hjul eller nedre högra hörnet. Högerklicka för att välja vy, genomskinlighet, fästa överst, pausa, kopiera, byta källa, stänga av OCR eller exportera CSV. Ctrl+C kopierar avläst text eller bilden när text saknas.
 5. Klickgenomsläpp återställs från systemfältet. Där kan du också starta demon igen, hitta försvunna rutor och avsluta. Ta bort beräknade rutor före deras källor.
 
-## Studion i 1.0
+## Studion i 1.1
 
 ![Studion i en Windows-körning](docs/studio.png)
 
 Öppna **Studion** från välkomstfönstret, ögat i systemfältet eller en rutas högerklicksmeny. Listan överst väljer källa. De tidigare verktygen finns kvar under **Verktyg** när du högerklickar på en ruta.
 
 **Prova på en minut.** Klicka på Demo och dra från Koppla på A till B. Välj differens. Öppna Studion från resultatrutan och välj What If. Ändra A med reglaget och prova ett mål på 50. Jämför med grafen på skrivbordet som fortsätter visa verkliga mätningar. Välj sedan A och öppna Bläck med gränsen 80.
+
+## Nytt i 1.1
+
+**Börja i Studion → Evolution Engine → Prova demo.** Tre simulerade rutor visar inkommande jobb, bearbetade jobb och kötryck. Sökningen försöker hitta ett värde som visar om kötrycket går över 20 om sex sekunder. Jämför formeln med vad du själv hade räknat ut. Använd **Ta till rådet** för att granska rapporten eller **Granska larm** för att prova regeln på en ny ruta.
+
+### Ghost Windows
+
+![En Ghost-vy med två levande källor och en beräknad differens](docs/ghost.png)
+
+1. Välj **Ghost Windows → Välj rutor**. Kombinera upp till 48 befintliga bildutsnitt, tal och beräkningar. Ett bildutsnitt kan till exempel visa en tabell från ett annat program. Den underliggande tabellen är en spegling. Använd Stitch och Visual SQL för att bearbeta rader.
+2. Välj kolumnantal eller Auto. Dra ett kort till ett annat för att byta plats. Sök på namn, avläst text eller värde och filtrera på exempelvis aktiva larm. Högerklicka för att se kopplingar i vyn eller öppna rådet. Dubbelklick visar originalrutan i Symbiote.
+3. **Göm original** döljer flytande rutor tills vyn stängs. Delade och inspelade rutor behålls synliga. Mätningarna fortsätter. Du kan också visa rutorna från ögat i systemfältet.
+4. Namnge och spara vyn. Byt namn för att spara en kopia. **Genväg** skapar en Windows-genväg till exe-filen med vyns lokala ID. Välj Start-menyn eller en egen mapp. Öppna sparade vyer från systemfältet eller **Öppna**. Om exe-filen flyttas behöver genvägen ersättas.
+
+Namnet, ordningen, kolumnvalet och rutornas ID sparas lokalt i klartext bredvid arbetsytan i en fil som slutar på `.ghost.json`. Inga mätvärden sparas i profilen. En vy refererar till samma rutor även om du byter källa. Nätverksrutor från Hive är tillfälliga och kan inte sparas. Filtret gäller bara medan fönstret är öppet.
+
+### The Council
+
+Välj ett utsnitt och öppna **The Council**, skriv en fråga och kontrollera underlaget. **Välj underlag** tar en ögonblicksbild av upp till åtta rutor, högst 60 avläsningar och sex larmtider per ruta. Standardläget använder S1, S2 osv. Namn och avläst text kräver ett eget val. Rapporter som kommer från Bläck eller Evolution kan redan innehålla namn. Läs och redigera alltid underlaget, även om det bara består av tal. Förhandsvisningen visar hela uppdraget för vald roll.
+
+- Codex utreder en möjlig orsak, Claude Code letar motbevis och Antigravity föreslår ett experiment.
+- **Kopiera uppdrag** fungerar med alla tre. Klistra in i klienten och kopiera svaret tillbaka till höger. När första svaret fyllts i låses frågan och underlaget för att hålla fallen jämförbara. Växla roll för nästa svar.
+- **Kör med klient** finns för moderna, redan inloggade installationer av codex.exe och claude.exe. Välj en betrodd exe och bekräfta varje överföring. Klienterna startas i en tom tillfällig mapp med uppdraget via standardindata. Codex körs med skrivskydd och Claude med tom verktygslista. Tre minuters tidsgräns. Vid inkompatibla flaggor eller installation via kommandoskript använder du kopiering. Antigravity använder manuell överföring.
+- **Jämför svar** grupperar svaren lokalt efter de kategorier modellerna själva angivit och visar hypoteser, motbevis och experiment sida vid sida i text. Kontrollera originalsvaret vid avvikande format. Två svar i samma kategori kan beskriva olika orsaker.
+
+Ingen klient startas vid öppning. Att använda en klient kan skicka data till en modellleverantör, belasta ditt abonnemang och skapa loggar där. Behörigheter och lagring beror på klienten och dess konfiguration. Symbiote sparar inga rådsärenden på disk. Urklippshistorik kan behålla det du kopierar.
+
+### Bläck som observatör
+
+Välj Bläck, sätt en gräns för huvudrutan och kryssa i upp till sju andra rutor. Klicka på Bläck för att fråga **Varför?**. Bläck tittar efter ovanligt långa perioder med oförändrade värden, samtidiga avvikelser och stark samvariation på minst 30 gemensamma sekunder. Upp till 240 avläsningar per ruta används. En beräknad ruta och dess källa kan förstås samvariera. Ett samband säger inget säkert om orsaken.
+
+Med **Följ avvikelser** rör sig Bläck till en synlig ruta och kan peka ut ett par med en tillfällig tentakel. Dra i Bläck för att stanna. Välj **Viktigt för mig** eller **Visa mer sällan** för att påverka rangordningen av tips under sessionen. Tre tips av samma typ på en ruta som visats i minst tio sekunder vardera och försvunnit utan att öppnas sänker den relativa prioriteten ett steg. Automatiska sänkningar kan inte dölja tips helt. Bläck kan också föreslå en sparad Ghost-vy som innehåller rutan. Det ändrar inga larm. Återkoppling glöms vid källbyte, borttagning och omstart. Ett godkänt kontrollresultat från Evolution kan visas som ett tips när Bläck följer målet.
+
+### Evolution Engine
+
+![Evolution testar en regel mot senare mätningar i demon](docs/evolution.png)
+
+**Larmmönster** jämför målet och de markerade rutorna med varandra. Två serier flaggas om minst fem larm sammanfaller inom två sekunder och täcker minst 90 procent av båda serierna. Med minst sju larm letar Symbiote även efter regelbundna intervall på minst 15 sekunder och kontrollerar de två senaste intervallen separat. Analysen omfattar högst 128 larm per ruta från den senaste timmen. Inga regler tas bort.
+
+Välj ett mål, en övre gräns och ett försprång på 1–600 sekunder. Markera 1–8 andra rutor med numerisk historik. För **Sök vid vila** behöver fönstret vara öppet. Efter tre minuter utan tangentbords- eller musaktivitet körs sökningen högst var tionde minut. Windows anger tiden sedan senaste inmatning. Inga tangenttryckningar registreras.
+
+- Sökningen arbetar lokalt på högst en timmes historik i RAM. Den provar enskilda ingångar och kombinerar de bästa uttrycken med ytterligare ingångar i två omgångar. Tillåtna operationer är addition, subtraktion, multiplikation och division. Villkoren är över eller under ett tal.
+- Källorna matchas per hel sekund. Saknade punkter hoppas över. Målet och rutor beräknade från målet får inte användas som ingångar. Det behövs minst 60 numeriska mätsekunder i målet, 30 gemensamma träningspunkter och 15 kontrollpunkter. Båda delarna behöver minst fem utfall på vardera sidan av villkoret.
+- Ett uttryck väljs på äldre mätningar med ett litet avdrag för fler steg. Träningsutfall som sträcker sig in i kontrollperioden lämnas utanför. Vinnaren prövas på den sista tredjedelen av tidsserien. Balanserad träffsäkerhet är medelvärdet av andelen korrekt identifierade positiva respektive negativa utfall.
+- Båda resultaten måste nå 70 procent för att larmet ska kunna godkännas. Ett godkännande skapar en eller två nya rutor och lägger ett larm utan ljud på den sista. Du kan ta bort larmet från rutans regelmeny. Ingen regel aktiveras av sökningen själv.
+- Resultaten räknas per mätpunkt. En lång incident ger många relaterade punkter. Larmens spärrtid och flankdetektering innebär att antalet aviseringar blir ett annat. Kontrollera på ny historik före praktisk användning, särskilt efter upprepade sökningar eller om flera rutor delar källa.
+
+
+## Fler verktyg
 
 ### Portals och Reality Brushes
 
@@ -38,7 +87,7 @@ Klicka på **Portals**, rita i ett annat öppet fönster och aktivera det. Porta
 
 ![Bläck reagerar på belastning i demonstrationen](docs/pet.png)
 
-- **Bläck** reagerar på valt mätvärde, en övre eller undre gräns, aktiva larm och några statusord. Till exempel ger failed och error panik, build och deploy rörelse och offline ett viloläge. Efter 16 sekunder utan ändrat textvärde somnar Bläck. Dra för att flytta, högerklicka för att stänga.
+- **Bläck** reagerar på valt mätvärde, en övre eller undre gräns, aktiva larm och några statusord. Till exempel ger failed och error panik, build och deploy rörelse och offline visar att data saknas. Efter 16 sekunder utan ändrat textvärde kan Bläck somna om inget kräver uppmärksamhet. Dra för att flytta, högerklicka för att stänga.
 - **DNA** skapar recept i JSON eller som en QR-kod i en PNG-fil. Större recept kräver JSON. Beroenden följer med. Importen binder varje ingång till en lokal ruta som du väljer och skapar nya vyer och beräkningar. Använd rätt typ av källa med samma enhet och eventuell lokal Lab-kalibrering. Kontrollera namn och larmtexter före delning. De ingår i receptet. Bilder, mätvärden, fönsteridentifierare, API-nycklar, delningsrättigheter och automatisk kopiering följer inte med. Ett recept är inte krypterat. Distill används för att paketera själva programmet.
 
 ### Invisible API

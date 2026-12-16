@@ -15,23 +15,25 @@ public static class Council
     ];
     public static string Brief(IEnumerable<Evidence> selected, bool text)
     {
-        var data = selected.Take(8).Select((e, i) => new
+        var report = new StringBuilder();
+        var json = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        string Quote(string value) => JsonSerializer.Serialize(value[..Math.Min(value.Length, 256)], json);
+        int i = 0;
+        foreach (var e in selected.Take(8))
         {
-            id = $"S{i + 1}",
-            name = text ? e.Sensor : null,
-            readings = e.Samples.TakeLast(60).Select(r => new
+            if (i > 0) report.AppendLine();
+            report.Append($"S{++i}").Append(text ? "  " + Quote(e.Sensor) : "").AppendLine("   /   UTC");
+            foreach (var a in e.Alerts.TakeLast(6)) report.AppendLine($"{a.Time.UtcDateTime:yyyy-MM-dd HH:mm:ss}   LARM");
+            foreach (var r in e.Samples.TakeLast(60).Reverse())
             {
-                at = r.Time.ToUniversalTime().ToString("O"),
-                value = r.Number,
-                text = text ? r.Text[..Math.Min(256, r.Text.Length)] : null
-            }),
-            alertTimes = e.Alerts.TakeLast(6).Select(a => a.Time.ToUniversalTime().ToString("O"))
-        });
-        return JsonSerializer.Serialize(data, new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        });
+                string number = r.Number?.ToString("G10", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
+                report.Append($"{r.Time.UtcDateTime:yyyy-MM-dd HH:mm:ss}   {number}");
+                if (text) report.Append("   ").Append(Quote(r.Text));
+                report.AppendLine();
+            }
+            if (e.Samples.Length == 0) report.AppendLine("Ingen historik.");
+        }
+        return report.ToString().Trim().ReplaceLineEndings("\r\n");
     }
 
     public static string Ask(int role, string question, string packet) =>

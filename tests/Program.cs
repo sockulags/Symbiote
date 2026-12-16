@@ -1,6 +1,19 @@
 using System.Text.Json;
 using Symbiote;
 
+// Local stand-in for both CLI protocols. No external accounts or network access.
+if (args.Length != 0 && args[0] is "exec" or "-p")
+{
+    Console.InputEncoding = Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+    var prompt = (await Console.In.ReadToEndAsync()).Trim();
+    if (prompt == "timeout") await Task.Delay(TimeSpan.FromSeconds(15));
+    if (prompt == "oversized") Console.Write(new string('x', 100005));
+    if (prompt == "fail") { Environment.ExitCode = 4; return; }
+    Console.Error.WriteLine("excluded diagnostic");
+    Console.Write($"{args[0]}|{Directory.GetFileSystemEntries(Environment.CurrentDirectory).Length}|{prompt}");
+    return;
+}
+
 var count = 0;
 void Check(bool ok, string description)
 {
@@ -114,5 +127,6 @@ Check(Insights.Compare(noise, delayed) is { LagSeconds: 7, Pairs: 110, Correlati
 Check(Insights.Compare(history.Take(3), history) == null, "No association on insufficient samples");
 Check(Package.Select([b, a, c, d], [c.Id]).Count == 3, "Distill includes transitive sources only");
 EmergenceChecks.Run(Check);
+await EmergenceChecks.Client(Check);
 await ReleaseChecks.Run(Check);
 Console.WriteLine($"{count} checks passed");

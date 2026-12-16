@@ -8,7 +8,9 @@ internal sealed partial class Creature
     readonly Tile[] watched;
     readonly Observer brain;
     bool moved, follow;
-    long nextCheck;
+    long nextCheck, focusSince;
+    int observedRevision;
+    bool opened;
     Notice? focus, seen;
     readonly List<Notice> notes = [];
     Tile FocusTile => watched.FirstOrDefault(t => !t.IsDisposed && t.Node.Id == focus?.Id) ?? tile;
@@ -40,7 +42,20 @@ internal sealed partial class Creature
         if (host?.Bulletin is Notice report && report != seen && active.Any(t => t.Node.Id == report.Id))
             notes.Add(report);
         var old = focus;
+        if (host != null && observedRevision != host.Revision)
+        {
+            observedRevision = host.Revision;
+            old = null;
+        }
         focus = brain.Prioritize(notes);
+        if (old?.Id != focus?.Id || old?.Kind != focus?.Kind)
+        {
+            if (old != null && !opened && Environment.TickCount64 - focusSince >= 10000 &&
+                !notes.Any(n => n.Id == old.Id && n.Kind == old.Kind))
+                brain.Passed(old);
+            focusSince = Environment.TickCount64;
+            opened = false;
+        }
         if (follow && focus?.Partner is Guid other && old?.Partner != other) PointTo(FocusTile, other);
     }
     void MoveToFocus()
@@ -62,6 +77,7 @@ internal sealed partial class Creature
     }
     void Explain()
     {
+        opened = true;
         var item = focus;
         var source = FocusTile;
         using var form = new Studio("Bläck");
@@ -72,12 +88,15 @@ internal sealed partial class Creature
         form.Caption(text, item?.Kind == "Evolution" ? 236 : 112);
         if (item != null)
         {
-            if (item.Kind == "Evolution") seen = item;
+            if (item.Kind is "Evolution" or "Larmmönster") seen = item;
             if (item.Partner is Guid other) form.Button("Visa sambandet", () => PointTo(source, other));
             form.Button("Viktigt för mig", () => brain.Rate(item, true), true);
             form.Button("Visa mer sällan", () => brain.Rate(item, false));
             if (host != null) form.Button("Fråga rådet om detta", () => new CouncilWindow(host, null, text).Show());
         }
+        if (item?.Kind != "Evolution" && host?.Boards.Where(b => b.Tiles.Contains(source.Node.Id))
+            .OrderByDescending(b => watched.Count(t => b.Tiles.Contains(t.Node.Id))).FirstOrDefault() is GhostProfile profile)
+            form.Button("Öppna Ghost   ·   " + profile.Name, () => host.OpenGhost(profile.Id));
         form.Button(follow ? "Stanna här" : "Följ det du ser", () => follow = !follow);
         form.Button("Glöm prioriteringar", () => brain.Forget());
         clock.Stop();

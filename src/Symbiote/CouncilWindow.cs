@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using static Symbiote.Design;
 
 namespace Symbiote;
@@ -109,7 +107,7 @@ internal sealed class CouncilWindow : Bench
         current = index;
         response.ReadOnly = false; response.Text = answers[index];
         response.PlaceholderText = "Klistra in svaret från " + Council.Names[index] + ".";
-        caption.Text = "SVAR    /    " + Council.Names[index];
+        caption.Text = "SVAR    /    Klistra in från " + Council.Names[index];
         switching = false;
         Preview(); LockCase();
         Status.Text = (legend == "" ? "" : legend + "    /    ") + (index == 2 ? "Antigravity använder kopiera och klistra in." : "Inget skickas automatiskt. Uppdrag och svar finns i minnet medan fönstret är öppet.");
@@ -164,65 +162,5 @@ internal sealed class CouncilWindow : Bench
             active = null;
             if (!IsDisposed) { response.ReadOnly = current < 0; LockCase(); }
         }
-    }
-}
-
-internal static class LocalClient
-{
-    internal static ProcessStartInfo Configure(int role, string exe, string directory)
-    {
-        var utf8 = new UTF8Encoding(false);
-        var info = new ProcessStartInfo(exe)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = directory,
-            RedirectStandardInput = true,
-            StandardInputEncoding = utf8,
-            RedirectStandardOutput = true,
-            StandardOutputEncoding = utf8,
-            RedirectStandardError = true
-        };
-        string[] args = role switch
-        {
-            0 => ["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only", "-"],
-            1 => ["-p", "--tools", "", "--disable-slash-commands", "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}", "--no-session-persistence"],
-            _ => throw new ArgumentOutOfRangeException(nameof(role))
-        };
-        foreach (var a in args) info.ArgumentList.Add(a);
-        return info;
-    }
-    internal static async Task<string> Ask(int role, string exe, string prompt, CancellationToken token)
-    {
-        var dir = Directory.CreateTempSubdirectory("Symbiote-Council");
-        try
-        {
-            using var p = Process.Start(Configure(role, exe, dir.FullName)) ?? throw new InvalidOperationException("Klienten kunde inte starta.");
-            try
-            {
-                var drain = p.StandardError.BaseStream.CopyToAsync(Stream.Null, token);
-                var output = ReadReply(p.StandardOutput, token);
-                await p.StandardInput.WriteLineAsync(prompt.AsMemory(), token);
-                p.StandardInput.Close();
-                var reply = await output;
-                await p.WaitForExitAsync(token);
-                await drain;
-                if (p.ExitCode != 0 || reply.Length == 0) throw new InvalidOperationException($"Klienten gav inget användbart svar (kod {p.ExitCode}). Kontrollera version och inloggning eller kopiera uppdraget.");
-                return reply;
-            }
-            finally { if (!p.HasExited) { try { p.Kill(true); } catch (InvalidOperationException) { } } }
-        }
-        finally { try { dir.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
-    }
-    static async Task<string> ReadReply(StreamReader reader, CancellationToken token)
-    {
-        var buffer = new char[4096];
-        var sb = new StringBuilder();
-        while (await reader.ReadAsync(buffer.AsMemory(), token) is int n && n > 0)
-        {
-            if (sb.Length + n > 100000) throw new InvalidDataException("För långt svar. Använd manuell kopiering.");
-            sb.Append(buffer, 0, n);
-        }
-        return sb.ToString().Trim().ReplaceLineEndings("\r\n");
     }
 }

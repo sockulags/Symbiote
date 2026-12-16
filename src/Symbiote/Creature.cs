@@ -15,10 +15,10 @@ internal sealed partial class Creature : Form
     long changed = Environment.TickCount64;
     string? last;
     double swell = 1, velocity;
-    internal Creature(Tile tile, double warning, bool reverse, Host? host = null, Tile[]? extra = null, bool follow = false)
+    internal Creature(Tile tile, double warning, bool reverse, Host? host = null, Tile[]? extra = null, bool followInitially = false)
     {
         this.tile = tile; this.warning = warning; this.reverse = reverse;
-        this.host = host; this.follow = follow;
+        this.host = host; follow = followInitially;
         watched = [tile, .. extra ?? []];
         brain = host?.Attention ?? new Observer();
         Text = "Symbiote   ·   Bläck";

@@ -60,6 +60,7 @@ internal sealed class EvolutionWindow : Bench
         idle = Tool(new CheckBox { Text = "Sök vid vila", AutoSize = true });
         idle.CheckedChanged += (_, _) => { nextIdle = 0; Status.Text = idle.Checked ? "Söker efter 3 minuters inaktivitet, högst var tionde minut medan fönstret är öppet." : "Viloläge av."; };
         ActionButton("Avbryt", () => { idle.Checked = false; active?.Cancel(); });
+        ActionButton("Larmmönster", Patterns);
         apply = ActionButton("Granska larm…", Approve);
         ActionButton("Ta till rådet", () =>
         {
@@ -120,6 +121,7 @@ internal sealed class EvolutionWindow : Bench
     {
         generation++;
         active?.Cancel();
+        if (host.Bulletin?.Reason == report) host.Bulletin = null;
         result = null; apply.Enabled = false;
         idle.Checked = false;
         headline.Text = "Vad föregår en hög nivå?";
@@ -135,10 +137,29 @@ internal sealed class EvolutionWindow : Bench
         inputs.SetItemChecked(0, true); inputs.SetItemChecked(1, true);
         Activate(); Analyze();
     }
+    void Patterns()
+    {
+        if (active != null) return;
+        var chosen = inputs.CheckedIndices.Cast<int>().Select(i => options[i]).Append(Current)
+            .OfType<Tile>().Distinct().Where(t => !t.IsDisposed && t.Node.Track).ToArray();
+        if (chosen.Length is < 1 or > 9) throw new InvalidOperationException("Välj ett mål och högst åtta andra rutor med historik.");
+        Reset();
+        var since = DateTimeOffset.UtcNow.AddHours(-1);
+        var logs = chosen.Select(t => new AlarmHistory(t.Node.Name, t.Alerts.Where(a => a.Time >= since)
+            .Select(a => a.Time.ToUnixTimeSeconds()).ToArray())).ToArray();
+        var patterns = AlertPatterns.Find(logs);
+        headline.Text = $"Larmmönster    /    {patterns.Length} observationer";
+        summary.Text = $"{logs.Sum(l => l.Seconds.Length)} larm på {logs.Length} rutor under den senaste timmen.\n\n" +
+            (patterns.Length == 0 ? "Inga tydliga återkommande eller överlappande larm." : string.Join("\n\n", patterns));
+        Status.Text = "Minst fem samtidiga larm för överlapp och sju larm för återkommande intervall. Inga regler ändras.";
+        if (patterns.Length != 0 && Current is Tile targetTile)
+            host.Bulletin = new(targetTile.Node.Id, "Larmmönster", patterns[0], 4);
+    }
     internal Discovery? Result => result;
     async void Analyze()
     {
         if (active != null) return;
+        if (host.Bulletin?.Reason == report) host.Bulletin = null;
         nextIdle = Environment.TickCount64 + 600000;
         int ticket = generation;
         revision = host.Revision;

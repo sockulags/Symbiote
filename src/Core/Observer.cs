@@ -6,10 +6,21 @@ public record Notice(Guid Id, string Kind, string Reason, int Weight, Guid? Part
 public sealed class Observer
 {
     readonly Dictionary<(Guid, string), int> weights = [];
-    public void Rate(Notice item, bool useful) =>
+    readonly Dictionary<(Guid, string), int> skipped = [];
+    public void Rate(Notice item, bool useful)
+    {
+        skipped.Remove((item.Id, item.Kind));
         weights[(item.Id, item.Kind)] = Math.Clamp(Preference(item) + (useful ? 1 : -1), -3, 3);
+    }
+    public void Passed(Notice item)
+    {
+        if (item.Weight >= 7) return;
+        var key = (item.Id, item.Kind);
+        skipped[key] = skipped.GetValueOrDefault(key) + 1;
+        if (skipped[key] >= 3 && Preference(item) >= 0) Rate(item, false);
+    }
     public int Preference(Notice item) => weights.GetValueOrDefault((item.Id, item.Kind));
-    public void Forget() => weights.Clear();
+    public void Forget() { weights.Clear(); skipped.Clear(); }
     public Notice? Prioritize(IEnumerable<Notice> items) => items
         .Where(x => x.Weight >= 8 || Preference(x) > -2)
         .MaxBy(x => x.Weight + Preference(x));

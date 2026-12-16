@@ -29,7 +29,8 @@ internal sealed class GhostWindow : Bench
         ActionButton("Genväg…", Shortcut);
         tuck = ActionButton("Göm original", Toggle);
         Tools.SetFlowBreak(ActionButton("Ta bort vy", DeleteProfile), true);
-        search = Field("", 224);
+        Tool(new Label { Text = "Sök", AutoSize = true, Padding = new(0, 4, 2, 0), ForeColor = Muted });
+        search = Field("", 196);
         search.PlaceholderText = "Sök namn, text eller värde";
         filter = Choices(["Alla rutor", "Aktiva larm", "Beräkningar", "Källor", "Saknar värde"], 148);
         ActionButton("Rensa filter", () => { related = null; filter.SelectedIndex = 0; search.Clear(); RefreshWall(); });
@@ -152,7 +153,7 @@ internal sealed class GhostWindow : Bench
                         menu.Add("Visa originalrutan", () => host.Reveal(t));
                         menu.Add("Studion", () => host.Center(t));
                         menu.Add("Fråga rådet", () => new CouncilWindow(host, t).Show());
-                        menu.Closed += (_, _) => menu.Dispose();
+                        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
                         menu.Show(Cursor.Position);
                     }
                 };
@@ -221,7 +222,7 @@ internal sealed class GhostWindow : Bench
                     var points = data.Select((v, i) => new PointF(16 + middle.Width * i / (data.Length - 1f),
                         middle.Bottom - (middle.Height - 56) * (high == low ? .5f : (float)((v - low) / (high - low))))).ToArray();
                     using var stroke = new Pen(accent, 2);
-                    using var fill = new LinearGradientBrush(middle, Color.FromArgb(95, accent), Color.Transparent, 90f);
+                    using var fill = new LinearGradientBrush(new Point(0, middle.Top + 48), new Point(0, middle.Bottom + 5), Color.FromArgb(100, accent), Color.FromArgb(0, accent));
                     g.FillPolygon(fill, [.. points, new(middle.Right, middle.Bottom + 3), new(middle.Left, middle.Bottom + 3)]);
                     g.DrawLines(stroke, points);
                 }

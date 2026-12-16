@@ -16,7 +16,7 @@ public sealed record Series(Guid Id, string Name, Dictionary<long, double> Value
     }
 }
 
-public record Score(int Hits, int Misses, int FalsePositives, int TrueNegatives)
+public readonly record struct Score(int Hits, int Misses, int FalsePositives, int TrueNegatives)
 {
     public int Count => Hits + Misses + FalsePositives + TrueNegatives;
     public bool Enough => Hits + Misses >= 5 && FalsePositives + TrueNegatives >= 5;
