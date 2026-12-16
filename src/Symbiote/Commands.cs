@@ -14,7 +14,7 @@ internal sealed partial class Host
         d.Caption("Klipp ut en levande del av ett fönster. Använd ögat i systemfältet eller " +
             (keys.Active ? "tryck Win + Skift + X." : "dubbelklicka på ikonen. Genvägen är upptagen."), 54, White);
         d.Caption("Dra från Koppla till en annan ruta för att räkna med värden. Klicka på Regel för att skapa ett larm. Högerklicka för fler val.", 70);
-        d.Button("Öppna studion · 1.1", () => Center());
+        d.Button("Öppna Studion", () => Center());
         d.Button("Nytt utsnitt", () => Select(), true);
         d.Button("Prova med två simulerade mätvärden", Demo);
         d.ShowDialog();
@@ -62,6 +62,10 @@ internal sealed partial class Host
     {
         if (selecting) return;
         selecting = true;
+        var backdrop = Form.ActiveForm as Workbench;
+        var originalState = backdrop?.WindowState;
+        if (backdrop != null) backdrop.Hide();
+        int before = tiles.Count;
         try
         {
             await Task.Delay(200);
@@ -102,7 +106,17 @@ internal sealed partial class Host
             }
         }
         catch (Exception e) { Notify("Kunde inte välja området", e.Message); }
-        finally { selecting = false; }
+        finally
+        {
+            selecting = false;
+            if (!quitting && backdrop is { IsDisposed: false })
+            {
+                backdrop.RefreshList(tiles.Count > before ? All.Last() : backdrop.Current);
+                if (tiles.Count > before) backdrop.Home();
+                backdrop.WindowState = originalState ?? FormWindowState.Normal;
+                backdrop.Show(); backdrop.Activate();
+            }
+        }
     }
 
     public string Describe(Snip n) => n.Link is { Op: Operation.Identity } simple
@@ -258,13 +272,7 @@ internal sealed partial class Host
             m.Add("Följ ny kontroll via UIA", () => Select(t, true), n.Source?.Anchor != null);
             m.Add("Läs text med OCR", () => { n.Ocr = !n.Ocr; ResetSource(t); Save(); }, n.Ocr);
         }
-        m.Add("Pausa", () =>
-        {
-            n.Paused = !n.Paused;
-            t.State.Invalidate(); UpdateNetwork(t);
-            t.Feed?.Stop("Ansluter…");
-            Save();
-        }, n.Paused);
+        m.Add("Pausa", () => SetPaused(t), n.Paused);
         m.Add("Alltid överst", () => { t.TopMost = n.Pinned = !n.Pinned; Save(); }, n.Pinned);
         m.Add("Släpp igenom klick", () => Pass(t, true));
         m.Add("Ljud vid larm", () => { n.Sound = !n.Sound; Save(); }, n.Sound);

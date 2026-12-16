@@ -21,10 +21,35 @@ internal sealed partial class Host
         }
         using (var bench = new Workbench(host))
         {
-            bench.RefreshList(c); bench.Show();
+            bench.Show();
+            Snapshot(bench, "welcome.png");
+            bench.RefreshList(c);
             await Task.Delay(150);
+            Tested(bench.Current == c && bench.VisibleTools == 3, "Live studio selection");
             Snapshot(bench, "studio.png");
+            bench.Navigate(1);
+            Tested(bench.VisibleTools == 13, "Tool library");
+            bench.Favorite("Ghost Windows");
+            Snapshot(bench, "library.png");
+            bench.SearchFor("evoluTion");
+            Tested(bench.VisibleTools == 1, "Swedish tool search");
+            bench.SearchFor("nonexistent tool");
+            Tested(bench.VisibleTools == 0, "Empty results");
+            bench.Navigate(2);
+            Tested(bench.VisibleTools == 1, "Favorites filter");
+            bench.Size = new(850, 560);
+            bench.Home();
+            await Task.Delay(100);
+            Snapshot(bench, "compact.png");
             bench.Close();
+        }
+        using (var again = new Workbench(host))
+        {
+            again.RefreshList(b);
+            again.Navigate(2);
+            Tested(again.VisibleTools == 1 && again.Current == b, "Restored favorites and selection");
+            again.Favorite("Ghost Windows");
+            Tested(again.VisibleTools == 0, "Unstar last item");
         }
         using (var sim = new Simulator(host.All, c)) { sim.Show(); sim.Close(); }
         using (var cases = new CaseFile(host.All, c)) { cases.Show(); cases.Close(); }

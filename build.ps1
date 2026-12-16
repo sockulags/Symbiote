@@ -14,7 +14,7 @@ Get-Content smoke.log
 if ($check.ExitCode) { throw 'Windows UI check failed' }
 Copy-Item demo.png out/portable
 Copy-Item tables.png out/portable
-Copy-Item studio.png,pet.png,evolution.png,council.png,ghost.png out/portable
+Copy-Item welcome.png,library.png,compact.png,studio.png,pet.png,evolution.png,council.png,ghost.png out/portable
 '{"jsonrpc":"2.0","id":9,"method":"tools/list"}' | Set-Content out/request -Encoding ascii
 $check = Start-Process $app -ArgumentList '--mcp' -RedirectStandardInput out/request -RedirectStandardOutput out/reply -PassThru
 if (-not $check.WaitForExit(20000)) { $check.Kill(); throw 'MCP timeout' }

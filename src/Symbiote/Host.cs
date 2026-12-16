@@ -66,7 +66,7 @@ internal sealed partial class Host : ApplicationContext
         clock.Tick += (_, _) => Tick();
         clock.Start();
         if (testFile != null) return;
-        if (tiles.Count == 0) keys.BeginInvoke(Welcome);
+        if (tiles.Count == 0) keys.BeginInvoke(() => Center());
         else if (!keys.Active) Notify("Genvägen används redan", "Dubbelklicka i systemfältet för ett nytt utsnitt.");
     }
 
@@ -163,8 +163,12 @@ internal sealed partial class Host : ApplicationContext
 
     void Tick()
     {
+        bool editing = Form.ActiveForm is Shell;
         foreach (var t in tiles.Values)
         {
+            // Let the foreground studio/editor take precedence over floating monitors.
+            bool pin = t.Node.Pinned && !editing;
+            if (t.TopMost != pin) t.TopMost = pin;
             bool fresh = t.Feed?.Refresh() == true;
             if (fresh && t.Recorder != null && t.Feed?.Image is Bitmap b)
             {

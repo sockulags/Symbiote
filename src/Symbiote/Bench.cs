@@ -41,40 +41,33 @@ internal record Scan(string Text, Word[] Words)
     }
 }
 
-internal class Bench : Form
+internal class Bench : Shell
 {
     internal readonly FlowLayoutPanel Tools = new()
     {
         Dock = DockStyle.Top,
         AutoSize = true,
-        Padding = new(8),
+        Padding = new(13, 9, 13, 9),
         BackColor = Design.Panel
     };
     internal readonly Label Status = new()
     {
         Dock = DockStyle.Bottom,
-        Height = 44,
-        Padding = new(12, 4, 12, 4),
-        ForeColor = Mint,
+        Height = 48,
+        Padding = new(18, 4, 18, 4),
+        ForeColor = Muted,
         BackColor = Design.Panel,
         TextAlign = ContentAlignment.MiddleLeft,
         UseMnemonic = false
     };
-    public Bench(string name, int width = 930, int height = 580)
+    public Bench(string name, int width = 930, int height = 580) : base(true)
     {
         Text = "Symbiote    /    " + name;
-        Icon = MakeIcon();
-        BackColor = Ink;
-        ForeColor = White;
-        Font = new Font("Segoe UI", 10);
-        AutoScaleDimensions = new SizeF(96, 96);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(width, height);
-        MinimumSize = new Size(540, 360);
-        StartPosition = FormStartPosition.CenterScreen;
-        KeyPreview = true;
+        ClientSize = new Size(width + 8, height + 80);
+        MinimumSize = new Size(580, 420);
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         Controls.AddRange([Tools, Status]);
+        TitleStrip.SendToBack();
     }
     protected T Body<T>(T c) where T : Control
     {
@@ -85,24 +78,21 @@ internal class Bench : Form
     }
     protected T Tool<T>(T c) where T : Control
     {
-        c.Margin = new Padding(3, 5, 3, 5);
+        c.Margin = new Padding(4, c is CheckBox ? 11 : 4, 4, 4);
         Tools.Controls.Add(c);
         return c;
     }
     protected Button ActionButton(string name, Action action, bool primary = false)
     {
-        var b = Tool(new Button
+        var b = Tool(PaintedButton.ActionKey(name, () => Guard(action), primary));
+        void Fit()
         {
-            Text = name,
-            AutoSize = true,
-            Height = 30,
-            BackColor = primary ? Mint : Line,
-            ForeColor = primary ? Ink : White,
-            FlatStyle = FlatStyle.Flat,
-            Cursor = Cursors.Hand
-        });
-        b.FlatAppearance.BorderSize = 0;
-        b.Click += (_, _) => Guard(action);
+            using var font = new Font("Segoe UI Semibold", 10.25f);
+            b.Width = Math.Max(Px(57), TextRenderer.MeasureText(b.Text, font).Width + Px(18));
+            b.Height = Px(35);
+            b.AccessibleName = b.Text;
+        }
+        Fit(); b.TextChanged += (_, _) => Fit();
         return b;
     }
     protected void Guard(Action action)
@@ -110,28 +100,8 @@ internal class Bench : Form
         try { action(); }
         catch (Exception ex) { Status.Text = ex.Message; }
     }
-    protected TextBox Field(string text, int width = 132) => Tool(new TextBox
-    {
-        Text = text,
-        Width = width,
-        ForeColor = White,
-        BackColor = Ink,
-        BorderStyle = BorderStyle.FixedSingle
-    });
-    protected ComboBox Choices(string[] labels, int width = 140)
-    {
-        var box = Tool(new ComboBox
-        {
-            Width = width,
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Ink,
-            ForeColor = White
-        });
-        box.Items.AddRange(labels);
-        if (labels.Length != 0) box.SelectedIndex = 0;
-        return box;
-    }
+    protected TextBox Field(string text, int width = 132) => Tool(new InputFrame(text, width)).Edit;
+    protected ComboBox Choices(string[] labels, int width = 140) => Tool(new Choice(labels, width));
     protected void Every(int ms, Action callback)
     {
         var timer = new System.Windows.Forms.Timer { Interval = ms };
@@ -155,17 +125,17 @@ internal class Bench : Form
         RowHeadersVisible = false,
         ReadOnly = true,
         EnableHeadersVisualStyles = false,
-        RowTemplate = { Height = 38 },
-        ColumnHeadersDefaultCellStyle = new() { ForeColor = Mint, BackColor = Line, Padding = new Padding(12, 0, 6, 0), WrapMode = DataGridViewTriState.False },
+        RowTemplate = { Height = 42 },
+        ColumnHeadersDefaultCellStyle = new() { ForeColor = Muted, BackColor = Canvas.Soft, Padding = new Padding(12, 0, 6, 0), WrapMode = DataGridViewTriState.False },
         DefaultCellStyle = new()
         {
             ForeColor = White,
             BackColor = Ink,
-            SelectionBackColor = Color.FromArgb(62, 70, 98),
+            SelectionBackColor = Color.FromArgb(29, 75, 79),
             SelectionForeColor = White,
             Padding = new Padding(12, 0, 6, 0)
         },
-        AlternatingRowsDefaultCellStyle = new() { BackColor = Design.Panel }
+        AlternatingRowsDefaultCellStyle = new() { BackColor = Canvas.Rail }
     };
     protected static void Fill(DataGridView grid, GridData data)
     {

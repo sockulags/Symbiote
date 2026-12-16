@@ -4,18 +4,18 @@ namespace Symbiote;
 
 internal static class Design
 {
-    internal static readonly Color Ink = Color.FromArgb(17, 20, 27), Panel = Color.FromArgb(26, 31, 41),
-        Line = Color.FromArgb(52, 60, 74), White = Color.FromArgb(240, 244, 250),
-        Muted = Color.FromArgb(166, 178, 197), Mint = Color.FromArgb(97, 235, 190),
-        Lilac = Color.FromArgb(181, 159, 255), Gold = Color.FromArgb(255, 195, 110);
+    internal static readonly Color Ink = Color.FromArgb(12, 16, 25), Panel = Color.FromArgb(22, 29, 43),
+        Line = Color.FromArgb(45, 56, 76), White = Color.FromArgb(243, 247, 254),
+        Muted = Color.FromArgb(170, 184, 206), Mint = Color.FromArgb(82, 232, 198),
+        Lilac = Color.FromArgb(184, 158, 255), Gold = Color.FromArgb(255, 192, 113);
 
     internal static void Text(Graphics g, string s, Rectangle box, Color color, float size = 9,
         bool bold = false, TextFormatFlags align = TextFormatFlags.Left)
     {
         if (box.Width <= 0 || box.Height <= 0) return;
-        using var font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
-        TextRenderer.DrawText(g, s, font, box, color, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
-            TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | align);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        Canvas.Write(g, s, box, color, size * g.DpiY / 72, bold, align.HasFlag(TextFormatFlags.Right) ? StringAlignment.Far :
+            align.HasFlag(TextFormatFlags.HorizontalCenter) ? StringAlignment.Center : StringAlignment.Near);
     }
 
     internal static void Eye(Graphics g, Rectangle r, Color color, Point cursor, bool blink = false)
@@ -41,7 +41,7 @@ internal static class Design
         using var bitmap = new Bitmap(64, 64);
         using var g = Graphics.FromImage(bitmap);
         g.Clear(Ink);
-        Eye(g, new Rectangle(4, 4, 56, 56), Mint, new Point(32, 32));
+        Canvas.Prepare(g, 1); Canvas.Brand(g, 3, 3, 58);
         var h = bitmap.GetHicon();
         try { return (Icon)Icon.FromHandle(h).Clone(); }
         finally { DestroyIcon(h); }
@@ -83,79 +83,44 @@ internal static class Design
     }
 }
 
-internal sealed class Studio : Form
+internal sealed class Studio : Shell
 {
-    int y = 22;
-    static readonly Font Body = new("Segoe UI", 10);
-    public Studio(string title)
+    int y = 16;
+    readonly System.Windows.Forms.Panel content;
+    public Studio(string title) : base(false)
     {
         Text = "Symbiote   /   " + title;
-        BackColor = Design.Ink;
-        ForeColor = Design.White;
-        Font = Body;
-        Icon = Design.MakeIcon();
-        StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleDimensions = new SizeF(96, 96);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = MinimizeBox = false;
         TopMost = true;
-        KeyPreview = true;
+        content = new System.Windows.Forms.Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        Controls.Add(content); content.BringToFront();
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
-        Caption("S Y M B I O T E     /     " + title.ToUpperInvariant(), 28, Design.Mint);
     }
-
     T Put<T>(T c, int height) where T : Control
     {
-        c.SetBounds(24, y, 400, height);
-        Controls.Add(c);
+        c.SetBounds(24, y, 412, height);
+        content.Controls.Add(c);
         y += height + 10;
-        ClientSize = new Size(448, y + 14);
+        ClientSize = new Size(468, y + 72);
         return c;
     }
-
     public Label Caption(string text, int h = 44, Color? color = null) =>
         Put(new Label { Text = text, ForeColor = color ?? Design.Muted, UseMnemonic = false }, h);
-    public TextBox Field(string text) => Put(new TextBox
+    public TextBox Field(string text)
     {
-        Text = text,
-        BackColor = Design.Panel,
-        ForeColor = Design.White,
-        BorderStyle = BorderStyle.FixedSingle,
-        Font = new Font("Segoe UI", 12),
-        MaxLength = 300
-    }, 30);
-    public ComboBox Pick(string[] options, int index = 0)
-    {
-        var box = Put(new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Design.Panel,
-            ForeColor = Design.White
-        }, 30);
-        box.Items.AddRange(options);
-        box.SelectedIndex = index;
-        return box;
+        var box = Put(new InputFrame(text, 412, height: 38), 38);
+        box.Edit.MaxLength = 300;
+        return box.Edit;
     }
+    public ComboBox Pick(string[] options, int index = 0) => Put(new Choice(options, 412, index), 36);
     public CheckedListBox Items(string[] choices)
     {
-        var list = Put(new CheckedListBox { BackColor = Design.Panel, ForeColor = Design.White, CheckOnClick = true, BorderStyle = BorderStyle.None }, 160);
+        var list = Put(new CheckedListBox { BackColor = Design.Panel, ForeColor = Design.White, CheckOnClick = true, BorderStyle = BorderStyle.None }, choices.Length == 0 ? 0 : Math.Clamp(choices.Length * 24 + 6, 48, 160));
         list.Items.AddRange(choices);
         return list;
     }
     public Button Button(string label, Action action, bool primary = false)
     {
-        var b = Put(new Button
-        {
-            Text = label,
-            BackColor = primary ? Design.Mint : Design.Panel,
-            ForeColor = primary ? Design.Ink : Design.White,
-            FlatStyle = FlatStyle.Flat,
-            Cursor = Cursors.Hand
-        }, 40);
-        b.FlatAppearance.BorderSize = 0;
-        b.Click += (_, _) => { Close(); action(); };
+        var b = Put(PaintedButton.ActionKey(label, () => { Close(); action(); }, primary), 40);
         if (primary) AcceptButton = b;
         return b;
     }

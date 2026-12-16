@@ -1,4 +1,5 @@
-using System.Drawing.Drawing2D;
+using static Symbiote.Canvas;
+using RPanel = System.Windows.Forms.Panel;
 using static Symbiote.Design;
 
 namespace Symbiote;
@@ -10,8 +11,11 @@ internal sealed partial class Host
     internal void Center(Tile? t = null)
     {
         if (bench == null || bench.IsDisposed) bench = new Workbench(this);
-        bench.RefreshList(t);
-        bench.Show(); bench.WindowState = FormWindowState.Normal; bench.Activate();
+        bench.RefreshList(t ?? bench.Current);
+        if (t != null) bench.Home();
+        bench.Show();
+        if (bench.WindowState == FormWindowState.Minimized) bench.WindowState = FormWindowState.Normal;
+        bench.Activate();
     }
     internal void SwitchDesk(Tile t)
     {
@@ -40,10 +44,16 @@ internal sealed partial class Host
         }, true);
         d.ShowDialog();
     }
-    internal void QuickStart(bool demo)
+    internal string FavoritesFile => file + ".favorites";
+    internal bool ShortcutActive => keys.Active;
+    internal void StartDemo() => Demo();
+    internal void CaptureFromStudio() => Select();
+    internal void SetPaused(Tile t)
     {
-        if (demo) Demo();
-        else Select();
+        t.Node.Paused = !t.Node.Paused;
+        t.State.Invalidate(); UpdateNetwork(t);
+        t.Feed?.Stop("Ansluter…");
+        Save();
     }
     void StopFeatures()
     {
@@ -54,94 +64,256 @@ internal sealed partial class Host
     }
 }
 
-internal sealed class Workbench : Bench
+internal sealed partial class Workbench : Shell
 {
     readonly Host host;
-    readonly ComboBox picker;
+    readonly InputFrame search = new("", 320, "search", "Ctrl K", 38);
+    readonly RPanel side = new() { BackColor = Rail }, sources = new() { AutoScroll = true };
+    readonly RPanel page = new() { AutoScroll = true, BackColor = Ink };
+    readonly PaintedButton add, demo, api, hive, guide;
+    readonly List<PaintedButton> navigation = [];
+    readonly HashSet<string> favorites = [];
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 750 };
+    readonly ToolTip hints = new();
+    readonly Feature[] catalog;
     Tile[] available = [];
-    Tile? Current => picker.SelectedIndex >= 0 && picker.SelectedIndex < available.Length ? available[picker.SelectedIndex] : null;
-    Tile Required => Current is Tile t && !t.IsDisposed ? t : throw new InvalidOperationException("Välj ett utsnitt eller starta demon.");
-    public Workbench(Host host) : base("Studion    /    1.1", 1050, 598)
+    internal Tile? Current { get; private set; }
+    Tile Required => Current is { IsDisposed: false } t ? t : throw new InvalidOperationException("Välj ett utsnitt eller starta demon.");
+    int section, group;
+    int sidebar => Units(ClientSize.Width) < 980 ? 202 : 238;
+    string Query => search.Edit.Text.Trim();
+    bool ready;
+    readonly List<Control> library = [];
+    readonly List<Action<int, int>> position = [];
+    int LogicalWidth => Math.Max(490, Units(page.Width) - 74);
+
+    internal Workbench(Host host) : base(true, true)
     {
         this.host = host;
-        MinimumSize = new Size(900, 550);
-        Tool(new Label { Text = "S Y M B I O T E     /     1.1", ForeColor = Mint, TextAlign = ContentAlignment.MiddleLeft, Width = 178, Height = 30 });
-        picker = Choices([], 238);
-        ActionButton("Nytt utsnitt", () => host.QuickStart(false), true);
-        ActionButton("Demo", () => { host.QuickStart(true); RefreshList(host.All.Last()); });
-        ActionButton("Visual SQL", () => host.Tables());
-        var panel = Body(new TableLayoutPanel { RowCount = 3, ColumnCount = 4, Padding = new Padding(14), BackColor = Ink });
-        for (int i = 0; i < 4; i++) panel.ColumnStyles.Add(new(SizeType.Percent, 25));
-        for (int i = 0; i < 3; i++) panel.RowStyles.Add(new(SizeType.Percent, 100f / 3));
-        void Card(string title, string description, Action run)
+        Text = "Symbiote   /   Studion";
+        ClientSize = new(1160, 770); MinimumSize = new(840, 548);
+        catalog = Catalog();
+        if (File.Exists(host.FavoritesFile))
+            Guard(() => favorites.UnionWith(File.ReadLines(host.FavoritesFile).Take(100).Intersect(catalog.Select(t => t.Name))));
+        Controls.AddRange([side, page]);
+        side.Controls.Add(sources);
+        TitleStrip.Controls.Add(search);
+        search.Edit.AccessibleName = "Sök verktyg";
+        search.Edit.PlaceholderText = "Sök verktyg";
+        search.Edit.TextChanged += (_, _) => { group = 0; Compose(); };
+        search.Edit.KeyDown += (_, e) =>
         {
-            int index = panel.Controls.Count;
-            var button = new Button
+            if (e.KeyCode == Keys.Enter && Query != "")
             {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(6),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                BackColor = Design.Panel,
-                AccessibleName = title,
-                AccessibleDescription = description
-            };
-            button.FlatAppearance.BorderSize = 0;
-            button.FlatAppearance.MouseOverBackColor = Line;
-            button.Click += (_, _) => Guard(run);
-            button.Paint += (_, e) =>
+                e.SuppressKeyPress = true;
+                if (Results().FirstOrDefault() is Feature tool) Launch(tool);
+            }
+        };
+        add = PaintedButton.ActionKey("Nytt utsnitt", host.CaptureFromStudio, true, "plus");
+        demo = PaintedButton.ActionKey("Demo", Demo, false, "play");
+        TitleStrip.Controls.AddRange([add, demo]);
+        hints.SetToolTip(add, host.ShortcutActive ? "Markera ett område  ·  Win + Skift + X" : "Markera ett område");
+        hints.SetToolTip(demo, "Skapa två simulerade mätvärden");
+        string[] labels = ["Översikt", "Alla verktyg", "Favoriter"];
+        string[] icons = ["grid", "tools", "star"];
+        for (int i = 0; i < labels.Length; i++)
+        {
+            int k = i;
+            var nav = new PaintedButton(labels[i], () => Navigate(k), (g, w, h, hot) =>
             {
-                var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-                var accent = index % 3 == 0 ? Mint : index % 3 == 1 ? Lilac : Gold;
-                using var pen = new Pen(accent, 2) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-                g.TranslateTransform(19, 15);
-                switch (index)
-                {
-                    case 0: g.DrawRectangle(pen, 0, 0, 24, 17); g.DrawRectangle(pen, 10, 8, 18, 14); break;
-                    case 1: g.DrawLine(pen, 0, 5, 26, 5); g.DrawLine(pen, 0, 17, 26, 17); g.DrawEllipse(pen, 4, 1, 7, 7); g.DrawEllipse(pen, 16, 13, 7, 7); break;
-                    case 2: g.DrawEllipse(pen, 0, 0, 17, 17); g.DrawLine(pen, 16, 16, 24, 24); g.DrawLines(pen, [new Point(3, 10), new Point(7, 6), new Point(12, 11)]); break;
-                    case 3: for (int j = 0; j < 3; j++) g.DrawArc(pen, 4 * j, 4 * j, 26 - 8 * j, 26 - 8 * j, 125, 267); break;
-                    case 4: g.DrawLines(pen, [new Point(9, 3), new Point(0, 12), new Point(9, 21)]); g.DrawLines(pen, [new Point(19, 3), new Point(28, 12), new Point(19, 21)]); break;
-                    case 5: Design.Eye(g, new(0, 0, 29, 29), accent, new(14, 14)); break;
-                    case 6: g.DrawLine(pen, 8, 18, 24, 2); g.DrawLine(pen, 13, 21, 27, 7); g.DrawEllipse(pen, 0, 16, 10, 9); break;
-                    case 7: g.DrawBezier(pen, 0, 0, 0, 14, 24, 10, 24, 24); g.DrawBezier(pen, 24, 0, 24, 14, 0, 10, 0, 24); g.DrawLine(pen, 4, 4, 20, 4); g.DrawLine(pen, 4, 20, 20, 20); break;
-                    case 8: g.DrawEllipse(pen, 10, 0, 8, 8); g.DrawEllipse(pen, 0, 16, 8, 8); g.DrawEllipse(pen, 20, 16, 8, 8); g.DrawLine(pen, 13, 8, 7, 16); g.DrawLine(pen, 16, 8, 21, 16); break;
-                    case 9: g.DrawRectangle(pen, 0, 0, 26, 22); g.DrawLine(pen, 0, 6, 26, 6); g.DrawLine(pen, 10, 6, 10, 22); break;
-                    case 10: for (int j = 0; j < 3; j++) { g.DrawEllipse(pen, j * 10, 1, 7, 7); g.DrawArc(pen, j * 10 - 1, 12, 9, 14, 180, 180); } break;
-                    case 11: g.DrawLines(pen, [new Point(0, 22), new Point(9, 10), new Point(17, 15), new Point(27, 1)]); g.DrawLines(pen, [new Point(18, 1), new Point(27, 1), new Point(27, 10)]); break;
-                }
-                g.ResetTransform();
-                int w = button.Width;
-                Design.Text(g, $"{index + 1:00}", new(w - 48, 12, 30, 23), Muted, 9, true, TextFormatFlags.Right);
-                Design.Text(g, title, new(18, 46, w - 34, 34), White, 13, true);
-                TextRenderer.DrawText(g, description, Font, new Rectangle(18, 82, w - 32, Math.Max(24, button.Height - 84)), Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            };
-            panel.Controls.Add(button);
+                bool on = (Query.Length > 0 ? 1 : section) == k;
+                if (on || hot) Plate(g, new(0, 0, w, h), on ? Fade(Mint, 27) : Soft, 9);
+                var color = on ? Mint : hot ? White : Muted;
+                Glyph(g, icons[k], 14, h / 2f - 10, 20, color);
+                Write(g, labels[k], new(46, 0, w - 84, h), color, 14.5f, true);
+                if (k != 0) Write(g, (k == 1 ? catalog.Length : favorites.Count).ToString(), new(w - 46, 0, 31, h), on ? Mint : Quiet, 13, false, StringAlignment.Far);
+            });
+            navigation.Add(nav); side.Controls.Add(nav);
         }
-        Card("Portals", "Spegla utsnittet inuti ett annat fönster.", () => host.Paint(PaintMode.Portal, Required, "", ""));
-        Card("What If", "Simulera ett värde eller räkna baklänges från ett mål.", () => new Simulator(host.All, Required).Show());
-        Card("Forensics", "Följ ett larm bakåt och spara en incidentrapport.", () => new CaseFile(host.All, Required).Show());
-        Card("Muscle Memory", "Växla arbetsyta med ett ärende-ID.", () => host.SwitchDesk(Required));
-        Card("Invisible API", "Anslut lokala klienter via REST och WebSocket.", () => new Sharing(host, Current, false).Show());
-        Card("Bläck", "Följ avvikelser och fråga Bläck vad han sett.", () => host.Pet(Required));
-        Card("Reality Brushes", "Markera ord, räkna om belopp eller lägg till en anteckning.", () => host.BrushesWindow(Current));
-        Card("DNA", "Dela ett recept eller bind om källor från en QR-kod.", () => new Dna(host, Current).Show());
-        Card("Hive Mind", "Dela ett mätvärde med en annan dator via TLS.", () => new Sharing(host, Current, true).Show());
-        Card("Ghost Windows", "Samla levande utsnitt i en egen sökbar app.", () => host.Ghosts(Current));
-        Card("The Council", "Ge tre AI-klienter samma fall och jämför deras svar.", () => new CouncilWindow(host, Current).Show());
-        Card("Evolution Engine", "Låt historiken föreslå en ny larmregel. Prova med demo.", () => new EvolutionWindow(host, Current).Show());
-        Every(1200, () => RefreshList(Current));
+        api = Service(false, "Invisible API", "code");
+        hive = Service(true, "Hive Mind", "network");
+        guide = new PaintedButton("Hjälp och genvägar", HelpWindow, (g, w, h, hot) =>
+        {
+            if (hot) Plate(g, new(0, 0, w, h), Soft, 9);
+            Glyph(g, "info", 14, h / 2f - 9, 18, Muted);
+            Write(g, "Hjälp", new(45, 0, w - 110, h), White, 14, true);
+            Write(g, "v1.2", new(w - 70, 0, 55, h), Quiet, 12, false, StringAlignment.Far);
+        });
+        side.Controls.AddRange([api, hive, guide]);
+        side.Paint += (_, e) =>
+        {
+            var g = e.Graphics; Prepare(g, DeviceDpi / 96f); int w = Units(side.Width), h = Units(side.Height);
+            LineAt(g, Line, w - 1, 0, w - 1, h);
+            LineAt(g, Line, 23, 171, w - 23, 171);
+            Write(g, "MINA UTSNITT", new(27, 182, w - 70, 32), Quiet, 11.5f, true);
+            Write(g, available.Length.ToString(), new(w - 57, 182, 30, 32), Quiet, 12, false, StringAlignment.Far);
+            if (available.Length == 0 && h >= 500)
+                Write(g, "Dina utsnitt visas här när du har skapat dem.", new(27, 228, w - 54, 70), Muted, 13, false, StringAlignment.Near, true);
+            Write(g, "ANSLUTNINGAR", new(27, h - 190, w - 40, 32), Quiet, 11.5f, true);
+            LineAt(g, Line, 23, h - 70, w - 23, h - 70);
+        };
+        pulse.Tick += (_, _) =>
+        {
+            if (!Visible || WindowState == FormWindowState.Minimized) return;
+            RefreshList(Current);
+            foreach (Control c in sources.Controls) c.Invalidate();
+            api.Invalidate(); hive.Invalidate();
+            foreach (Control c in page.Controls) if (c is MonitorPanel || c.Tag is "pulse") c.Invalidate();
+        };
+        Shown += (_, _) => { Arrange(); pulse.Start(); };
+        Disposed += (_, _) => { pulse.Dispose(); hints.Dispose(); };
+        Resize += (_, _) => Arrange();
+        DpiChanged += (_, _) => BeginInvoke(Arrange);
+        ready = true;
+        Arrange(); Compose();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.K)) { search.Edit.Focus(); search.Edit.SelectAll(); return true; }
+        if (keyData == Keys.F1) { HelpWindow(); return true; }
+        if (keyData == Keys.Escape)
+        {
+            if (Query.Length > 0) search.Edit.Clear();
+            else if (section != 0) Home();
+            else Close();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    void Guard(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Symbiote", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+    }
+    void HelpWindow()
+    {
+        using var form = new Studio("Hjälp och genvägar");
+        form.Caption("Följ ett värde", 28, Mint);
+        form.Caption("Välj Nytt utsnitt och dra en ram runt något i ett öppet program. Markera en siffra om du vill följa utvecklingen som en graf.", 68);
+        form.Caption("Koppla ihop två rutor", 28, Mint);
+        form.Caption("Välj en ruta i sidomenyn och tryck Koppla. Du kan också dra från Koppla på skrivbordet till en annan ruta.", 62);
+        form.Caption((host.ShortcutActive ? "Win + Skift + X      Nytt utsnitt" : "Dubbelklicka på ögat i systemfältet för ett nytt utsnitt.") +
+            "\nCtrl + Win + Skift + F      Frys skärmen\nCtrl + K      Sök verktyg\nEsc      Gå tillbaka eller stäng", 108, White);
+        form.Button("Prova med demodata", Demo, true);
+        form.ShowDialog(this);
+    }
+    void Demo()
+    {
+        host.StartDemo();
+        RefreshList(host.All[^2]);
+        Home(); Activate();
+    }
+    PaintedButton Service(bool network, string name, string icon) =>
+        new(name, () => Guard(() => new Sharing(host, Current, network).Show()), (g, w, h, hot) =>
+        {
+            bool online = host.Publisher(network).Server != null;
+            if (hot) Plate(g, new(0, 0, w, h), Soft, 8);
+            Glyph(g, icon, 14, h / 2f - 9, 18, Muted);
+            Write(g, name, new(45, 0, w - 86, h), Muted, 13.5f, true);
+            Write(g, online ? "På" : "Av", new(w - 40, 0, 25, h), online ? Mint : Quiet, 12, true, StringAlignment.Far);
+        });
+
+    void Arrange()
+    {
+        if (!ready || WindowState == FormWindowState.Minimized) return;
+        int w = Units(TitleStrip.Width), h = Units(ClientSize.Height - TitleStrip.Bottom - Padding.Bottom), sw = sidebar;
+        if (w < 700 || h < 320) return;
+        Set(search, sw + 28, 14, Math.Min(365, w - sw - 443), 38);
+        Set(add, w - 287, 14, 140, 38);
+        Set(demo, w - 392, 14, 94, 38);
+        side.SetBounds(Padding.Left, TitleStrip.Bottom, Px(sw), Px(h));
+        page.SetBounds(side.Right, TitleStrip.Bottom, ClientSize.Width - Padding.Right - side.Right, Px(h));
+        for (int i = 0; i < 3; i++) Set(navigation[i], 14, 18 + 46 * i, sw - 29, 42);
+        Set(sources, 10, 218, sw - 20, Math.Max(34, h - 414));
+        Set(api, 14, h - 158, sw - 29, 38); Set(hive, 14, h - 117, sw - 29, 38); Set(guide, 14, h - 58, sw - 29, 46);
+        side.Invalidate();
+        PositionSources(); Flow();
+    }
+    void Set(Control c, int x, int y, int width, int height) => c.SetBounds(Px(x), Px(y), Px(width), Px(height));
+    void PositionSources()
+    {
+        int i = 0;
+        sources.SuspendLayout();
+        foreach (Control item in sources.Controls)
+        {
+            int y = Px(i++ * 49) + sources.AutoScrollPosition.Y;
+            item.SetBounds(Px(4), y, Px(sidebar - (sources.Controls.Count * 49 > Units(sources.Height) ? 47 : 29)), Px(45));
+        }
+        sources.ResumeLayout();
     }
     internal void RefreshList(Tile? initial)
     {
-        var current = host.All;
-        if (!available.SequenceEqual(current) || !picker.Items.Cast<string>().SequenceEqual(current.Select(t => t.Node.Name)))
+        var next = host.All;
+        var previous = Current;
+        Current = initial != null && next.Contains(initial) ? initial : next.FirstOrDefault();
+        if (!available.SequenceEqual(next))
         {
-            available = current;
-            picker.Items.Clear();
-            picker.Items.AddRange(available.Select(t => t.Node.Name).ToArray());
+            available = next;
+            sources.SuspendLayout();
+            while (sources.Controls.Count > 0) sources.Controls[0].Dispose();
+            foreach (var tile in available)
+            {
+                var t = tile;
+                var row = new PaintedButton(t.Node.Name, () => { RefreshList(t); Home(); }, (g, w, h, hot) =>
+                {
+                    bool selected = t == Current;
+                    if (selected || hot) Plate(g, new(0, 0, w, h), selected ? Soft : Design.Panel, 8);
+                    var current = t.State.Current;
+                    var color = t.Node.Paused || current == null ? Quiet : t.Flash > DateTimeOffset.Now ? Gold : t.Node.Link == null ? Mint : Lilac;
+                    Dot(g, 16, h / 2f, 4, color);
+                    Write(g, t.Node.Name, new(30, 0, w - 91, h), selected ? White : Muted, 13.5f, selected);
+                    Write(g, t.Node.Paused ? "Paus" : current?.Number?.ToString("G4") ?? "—", new(w - 65, 0, 53, h), color, 12.5f, true, StringAlignment.Far);
+                });
+                row.MouseDown += (_, e) => { if (e.Button == MouseButtons.Right && !t.IsDisposed) host.MenuFor(t); };
+                sources.Controls.Add(row);
+            }
+            sources.ResumeLayout(); PositionSources(); side.Invalidate();
         }
-        if (available.Length > 0) picker.SelectedIndex = Math.Max(0, Array.IndexOf(available, initial));
-        Status.Text = $"{available.Length} rutor     /     API {(host.Publisher(false).Server == null ? "av" : "på")}     /     Hive {(host.Publisher(true).Server == null ? "av" : "på")}     /     Välj en ruta i listan. Högerklicka på själva rutan för fler verktyg.";
+        for (int i = 0; i < available.Length; i++)
+        {
+            var row = sources.Controls[i]; var t = available[i];
+            if (row.AccessibleName != t.Node.Name) { row.AccessibleName = t.Node.Name; hints.SetToolTip(row, t.Node.Name); }
+        }
+        if (previous != Current)
+        {
+            if (Current != null) sources.ScrollControlIntoView(sources.Controls[Array.IndexOf(available, Current)]);
+            sources.Invalidate(true); Compose();
+        }
+    }
+    internal void Home() => Navigate(0);
+    internal void Navigate(int index)
+    {
+        section = index; group = 0;
+        if (search.Edit.Text.Length > 0) search.Edit.Clear(); else Compose();
+    }
+    internal void SearchFor(string query) => search.Edit.Text = query;
+    internal int VisibleTools => library.Count;
+    void Place(Control c, Func<int, int, Rectangle> bounds)
+    {
+        page.Controls.Add(c);
+        position.Add((w, h) =>
+        {
+            var r = bounds(w, h);
+            c.SetBounds(Px(28 + r.X) + page.AutoScrollPosition.X, Px(r.Y) + page.AutoScrollPosition.Y, Px(r.Width), Px(r.Height));
+        });
+    }
+    void Flow()
+    {
+        page.SuspendLayout();
+        foreach (var layout in position) layout(LogicalWidth, Units(page.Height));
+        page.ResumeLayout();
+    }
+    void Compose()
+    {
+        if (!ready) return;
+        page.SuspendLayout(); page.AutoScrollPosition = Point.Empty;
+        position.Clear(); library.Clear();
+        while (page.Controls.Count > 0) page.Controls[0].Dispose();
+        if (section == 0 && Query == "") Overview(); else Library();
+        Flow();
+        page.ResumeLayout();
+        foreach (var nav in navigation) nav.Invalidate();
     }
 }
