@@ -8,15 +8,15 @@ internal record Scan(string Text, Word[] Words)
     internal double[] Suggest()
     {
         if (Words.Length < 4) return [];
-        var lines=Lines([]);
-        if (lines.Length<2) return [];
-        var result=new List<double>();
-        var spans=Words.OrderBy(w=>w.X).ToArray();
-        double edge=spans[0].X+spans[0].Width;
-        foreach(var word in spans.Skip(1))
+        var lines = Lines([]);
+        if (lines.Length < 2) return [];
+        var result = new List<double>();
+        var spans = Words.OrderBy(w => w.X).ToArray();
+        double edge = spans[0].X + spans[0].Width;
+        foreach (var word in spans.Skip(1))
         {
-            if(word.X-edge>.027) result.Add((edge+word.X)/2);
-            edge=Math.Max(edge,word.X+word.Width);
+            if (word.X - edge > .027) result.Add((edge + word.X) / 2);
+            edge = Math.Max(edge, word.X + word.Width);
         }
         return result.Take(63).ToArray();
     }
@@ -143,22 +143,27 @@ internal class Bench : Form
     {
         AllowUserToAddRows = false,
         AllowUserToDeleteRows = false,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+        ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+        ColumnHeadersHeight = 42,
+        CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
+        ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
         BorderStyle = BorderStyle.None,
         BackgroundColor = Ink,
         GridColor = Line,
         RowHeadersVisible = false,
         ReadOnly = true,
         EnableHeadersVisualStyles = false,
-        RowTemplate = { Height = 30 },
-        ColumnHeadersDefaultCellStyle = new() { ForeColor = Mint, BackColor = Line, Padding = new Padding(6) },
+        RowTemplate = { Height = 38 },
+        ColumnHeadersDefaultCellStyle = new() { ForeColor = Mint, BackColor = Line, Padding = new Padding(12, 0, 6, 0), WrapMode = DataGridViewTriState.False },
         DefaultCellStyle = new()
         {
             ForeColor = White,
             BackColor = Ink,
             SelectionBackColor = Color.FromArgb(62, 70, 98),
             SelectionForeColor = White,
-            Padding = new Padding(6, 0, 6, 0)
+            Padding = new Padding(12, 0, 6, 0)
         },
         AlternatingRowsDefaultCellStyle = new() { BackColor = Design.Panel }
     };
@@ -172,9 +177,12 @@ internal class Bench : Form
             for (int i = 0; i < data.Headers.Length; i++)
             {
                 grid.Columns.Add("C" + i, data.Headers[i]);
+                grid.Columns[i].MinimumWidth = Math.Clamp(42 + data.Headers[i].Length * 9, 118, 380);
                 grid.Columns[i].SortMode = DataGridViewColumnSortMode.NotSortable;
             }
-            foreach (var row in data.Rows) grid.Rows.Add(row.Cast<object>().ToArray());
+            if (data.Rows.Length > 0) grid.Rows.Add(data.Rows.Length);
+            for (int i = 0; i < data.Rows.Length; i++) grid.Rows[i].SetValues(data.Rows[i].Cast<object>().ToArray());
+            grid.ClearSelection();
             if (scroll < grid.RowCount && scroll > 0) grid.FirstDisplayedScrollingRowIndex = scroll;
         }
         finally { grid.ResumeLayout(); }

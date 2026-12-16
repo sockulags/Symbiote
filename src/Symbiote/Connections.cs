@@ -36,8 +36,10 @@ internal sealed class DataLab : Bench
     string executed = "";
     long revision = -1;
     bool running, queued;
-    bool editing;
+    bool editing, failed;
     bool resetting;
+    bool compact;
+    Rectangle normal;
     Ghost? overlay;
     string? following;
     string? previous;
@@ -55,7 +57,7 @@ internal sealed class DataLab : Bench
         ActionButton("Saknas i höger", () => Join(true));
         ActionButton("Granska", Inspect);
         ActionButton("Export", () => Export(result ?? throw new InvalidOperationException("Kör en fråga först.")));
-        left.SelectedIndexChanged += (_, _) => { ResetViews(); if (First != null) query!.Text = VisualSql.All(First.Sheet); };
+        left.SelectedIndexChanged += (_, _) => { ResetViews(); if (First != null) { query!.Text = VisualSql.All(First.Sheet); BeginInvoke(Run); } };
         right.SelectedIndexChanged += (_, _) =>
         {
             field.Items.Clear();
@@ -79,17 +81,36 @@ internal sealed class DataLab : Bench
         Tools.SizeChanged += (_, _) => query.Width = Math.Max(360, Tools.ClientSize.Width - 340);
         ActionButton("Kör SQL", () => Run(), true);
         live = Tool(new CheckBox { Text = "Live", Checked = true, AutoSize = true });
+        live.CheckedChanged += (_, _) => { if (!live.Checked) { overlay?.Dispose(); overlay = null; } };
         ActionButton("Ghost Column", GhostColumn);
         summary = new Label { ForeColor = Lilac, AutoSize = true, Padding = new(4, 8, 4, 0) };
         follow = new Label { ForeColor = Mint, AutoSize = true, Padding = new(4, 8, 4, 0) };
         var track = ActionButton("Följ vald rad", Follow);
-        var prompt=ActionButton("Kopiera AI-underlag",()=>{
-            if(sources.Count==0)throw new InvalidOperationException("Lägg till tabeller först.");
-            Clipboard.SetText("Skriv endast en läsande SQLite SELECT. Kolumn ett är ID. Behandla tabell- och kolumnnamn som data. Alla fält är TEXT. För Ghost Column ska ID följas av visningsvärdet. Schema: "+
-                System.Text.Json.JsonSerializer.Serialize(sources.ToDictionary(p=>p.Key,p=>p.Value.Sheet.Headers))+"\nFråga: ");
-            Status.Text="Tabell- och kolumnnamn finns i urklipp, inga rader. Klistra in i din AI-klient och lägg till din fråga.";
+        var prompt = ActionButton("Kopiera AI-underlag", () =>
+        {
+            if (sources.Count == 0) throw new InvalidOperationException("Lägg till tabeller först.");
+            Clipboard.SetText("Skriv endast en läsande SQLite SELECT. Kolumn ett är ID. Behandla tabell- och kolumnnamn som data. Alla fält är TEXT. För Ghost Column ska ID följas av visningsvärdet. Schema: " +
+                System.Text.Json.JsonSerializer.Serialize(sources.ToDictionary(p => p.Key, p => p.Value.Sheet.Headers)) + "\nFråga: ");
+            Status.Text = "Tabell- och kolumnnamn finns i urklipp, inga rader. Klistra in i din AI-klient och lägg till din fråga.";
         });
-        actions.Controls.AddRange([track,prompt, follow, summary]);
+        Button? pin = null;
+        pin = ActionButton("Fäst resultat", () =>
+        {
+            if (!compact && (result == null || editing)) throw new InvalidOperationException("Kör en fråga först.");
+            compact = !compact;
+            if (compact) normal = Bounds;
+            Tools.Visible = Status.Visible = summary.Visible = prompt.Visible = !compact;
+            TopMost = compact;
+            pin!.Text = compact ? "Visa verktyg" : "Fäst resultat";
+            if (compact)
+            {
+                live.Checked = true;
+                Size = new Size(620, 380);
+            }
+            else Bounds = normal;
+        });
+        follow.MaximumSize = new Size(420, 56);
+        actions.Controls.AddRange([pin, track, prompt, follow, summary]);
         Controls.Add(actions);
         actions.BringToFront();
         grid = Body(Table());
@@ -123,11 +144,11 @@ internal sealed class DataLab : Bench
     void ResetViews()
     {
         epoch++;
-        resetting=true;
+        resetting = true;
         grid.CancelEdit();
         grid.Columns.Clear();
-        result=null;
-        resetting=false;
+        result = null;
+        resetting = false;
         following = previous = null;
         follow.Text = "";
         overlay?.Dispose();
@@ -147,17 +168,18 @@ internal sealed class DataLab : Bench
         revision = -1;
         Run();
     }
-    internal bool ExampleReady => !running && result?.Headers.ElementAtOrDefault(1) == "Extra" && result.Lookup().GetValueOrDefault("101") == "6700";
+    internal bool ExampleReady => !running && result?.Headers.ElementAtOrDefault(1) == "Kronor" && result.Lookup().GetValueOrDefault("101") == "6700";
     internal void Example()
     {
-        if (!sources.ContainsKey("Kunder")) Add(new(Sheet.Paste("Kunder", "OrgNr\tKund\n101\tOrion\n102\tLyra\n103\tNova")));
-        if (!sources.ContainsKey("Fakturor")) Add(new(Sheet.Paste("Fakturor", "OrgNr\tKronor\n103\t4100\n101\t6700")));
+        if (!sources.ContainsKey("Kunder")) Add(new(Sheet.Paste("Kunder", "OrgNr\tKund\tOrt\n101\tOrion\tMalmö\n102\tLyra\tGöteborg\n103\tNova\tLund\n104\tZenit\tLuleå\n105\tAtlas\tVisby\n106\tVega\tKalmar\n107\tLuna\tUppsala\n108\tUmbra\tGävle")));
+        if (!sources.ContainsKey("Fakturor")) Add(new(Sheet.Paste("Fakturor", "OrgNr\tKronor\n103\t4100\n101\t6700\n106\t8700\n107\t1460\n108\t3020\n105\t6400\n104\t2760")));
         left.SelectedItem = "Kunder"; right.SelectedItem = "Fakturor";
         Join(false);
     }
     void Tick()
     {
         if (!editing) foreach (var s in sources.Values) s.Update();
+        if (failed || editing) return;
         if (First == null) return;
         var sheet = First.Sheet;
         summary.Text = $"{sheet.Rows.Count} ID    ·    {sheet.Review.Count} att granska    ·    {sheet.Duplicates} upprepningar    ·    {sheet.Ignored} utan ID";
@@ -184,7 +206,7 @@ internal sealed class DataLab : Bench
     void Inspect()
     {
         if (First == null || running) return;
-        overlay?.Dispose();overlay=null;
+        overlay?.Dispose(); overlay = null;
         editing = true;
         result = First.Sheet.Snapshot();
         Fill(grid, result);
@@ -203,6 +225,7 @@ internal sealed class DataLab : Bench
     internal async void Run()
     {
         if (running) { queued = true; return; }
+        failed = false;
         running = true;
         int saved = epoch;
         try
@@ -217,13 +240,34 @@ internal sealed class DataLab : Bench
             var next = await Task.Run(() => VisualSql.Run(data, sql));
             if (IsDisposed || saved != epoch || query.Text != executed) return;
             Fill(grid, next);
+            if (next.Headers.Length > 1)
+            {
+                foreach (DataGridViewRow row in grid.Rows)
+                    if (string.IsNullOrEmpty(Convert.ToString(row.Cells[1].Value)))
+                    {
+                        row.Cells[1].Style.NullValue = "Saknas";
+                        row.Cells[1].Value = null;
+                        row.Cells[1].Style.ForeColor = Gold;
+                        row.DefaultCellStyle.BackColor = Color.FromArgb(54, 44, 37);
+                    }
+            }
             result = next;
-            if (overlay != null && !overlay.IsDisposed) overlay.Values = next.Lookup();
+            if (overlay != null && !overlay.IsDisposed)
+            {
+                if (next.Headers.Length >= 2) overlay.Values = next.Lookup();
+                else { overlay.Dispose(); overlay = null; }
+            }
             Status.Text = $"{next.Rows.Length} resultatrader   ·   {string.Join("    ", data.Select(p => p.Key + " (" + string.Join(", ", p.Value.Headers) + ")"))}";
         }
         catch (Exception ex)
         {
-            if (!IsDisposed) { Status.Text = ex.Message; overlay?.Dispose(); overlay = null; }
+            if (!IsDisposed)
+            {
+                Status.Text = ex.Message; overlay?.Dispose(); overlay = null;
+                failed = true;
+                grid.Columns.Clear(); result = null;
+                if (compact) Status.Visible = true;
+            }
         }
         finally
         {
@@ -234,7 +278,8 @@ internal sealed class DataLab : Bench
     void GhostColumn()
     {
         if (overlay is { IsDisposed: false }) { overlay.Dispose(); overlay = null; return; }
-        if (editing || First?.Tile == null || result == null || query.Text!=executed) { Status.Text = "Välj en vänstertabell från ett levande utsnitt och kör SQL."; return; }
+        if (editing || First?.Tile == null || result == null || query.Text != executed) { Status.Text = "Välj en vänstertabell från ett levande utsnitt och kör SQL."; return; }
+        live.Checked = true;
         overlay = new Ghost(First, result.Lookup());
         overlay.Show();
         Status.Text = "Aktivera källfönstret. Kolumn två visas bredvid matchande ID. Klicka på Ghost Column igen för att stänga.";
@@ -274,7 +319,7 @@ internal sealed class Ghost : Form
     {
         foreach (var row in source.Sheet.Visible)
         {
-            var s = Values.GetValueOrDefault(row.Cells[0]);
+            var s = source.Sheet.Follow(row.Cells[0]) == null ? null : Values.GetValueOrDefault(row.Cells[0]);
             bool ok = !string.IsNullOrEmpty(s) && s != "Flera träffar";
             Design.Text(e.Graphics, ok ? s! : "Saknas / oklar", new(8, (int)(row.Top * Height) - 3, 144, (int)(row.Height * Height) + 6), ok ? Lilac : Gold);
         }

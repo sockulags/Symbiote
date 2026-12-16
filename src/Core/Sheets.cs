@@ -99,8 +99,11 @@ public static class VisualSql
     public static string Join(Sheet a, Sheet b, int value, bool missing)
     {
         string left = Q(a.Headers[0]), right = Q(b.Headers[0]);
-        return $"SELECT a.{left} AS ID, b.{Q(b.Headers[value])} AS Extra, a.* FROM {Q(a.Name)} a " +
-            $"LEFT JOIN {Q(b.Name)} b ON a.{left} = b.{right}" + (missing ? $" WHERE b.{right} IS NULL" : "");
+        string label = b.Headers[value];
+        if (a.Headers.Contains(label, StringComparer.OrdinalIgnoreCase)) label = b.Name + "_" + label;
+        var extra = string.Concat(a.Headers.Skip(1).Select(name => ", a." + Q(name)));
+        return $"SELECT a.{left}, b.{Q(b.Headers[value])} AS {Q(label)}{extra}\r\nFROM {Q(a.Name)} a " +
+            $"LEFT JOIN {Q(b.Name)} b ON a.{left} = b.{right}" + (missing ? $"\r\nWHERE b.{right} IS NULL" : "");
     }
 
     static void Insert(SqliteConnection db, string name, GridData data)

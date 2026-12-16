@@ -81,16 +81,16 @@ internal sealed class Recorder
                 while (bytes[pos] != 0) pos += bytes[pos] + 1;
                 pos++;
             }
-            if (bytes[pos] != 0x2c || (bytes[pos+9] & 128) != 0 || bytes[^1] != 0x3b)
+            if (bytes[pos] != 0x2c || (bytes[pos + 9] & 128) != 0 || bytes[^1] != 0x3b)
                 throw new InvalidDataException("Okänt GIF-format.");
-            double delay = i + 1 < items.Length ? (items[i+1].Time-items[i].Time).TotalMilliseconds/10 : 12;
+            double delay = i + 1 < items.Length ? (items[i + 1].Time - items[i].Time).TotalMilliseconds / 10 : 12;
             writer.Write(new byte[] { 0x21, 0xf9, 4, 4 });
             writer.Write((ushort)Math.Clamp(delay, 1, 1000));
             writer.Write((ushort)0);
             writer.Write(bytes, pos, 9);
-            writer.Write((byte)(128 | (flags & 7) | (bytes[pos+9] & 64)));
+            writer.Write((byte)(128 | (flags & 7) | (bytes[pos + 9] & 64)));
             writer.Write(bytes, 13, paletteSize);
-            writer.Write(bytes, pos+10, bytes.Length-pos-11);
+            writer.Write(bytes, pos + 10, bytes.Length - pos - 11);
         }
         writer.Write((byte)0x3b);
         File.WriteAllBytes(path, output.ToArray());

@@ -81,7 +81,7 @@ internal sealed partial class Host
             Option("Black Box   ·   Bildbuffert i RAM", () =>
             {
                 if (t.Recorder != null) t.Recorder = null;
-                else { t.Recorder = new Recorder(); Notify("Black Box", "Upp till 60 s sparas i minnet. Avmarkera för att kasta bufferten."); }
+                else { t.Recorder = new Recorder(); if (t.Feed.Image is Bitmap first) t.Recorder.Push(first, DateTimeOffset.Now, t.State.Current?.Text ?? ""); Notify("Black Box", "Upp till 60 s sparas i minnet. Avmarkera för att kasta bufferten."); }
             }, t.Recorder != null);
             if (t.Recorder != null)
             {

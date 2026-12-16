@@ -59,7 +59,7 @@ internal sealed partial class Host
         Recorder.Gif(gif, rec.Snapshot(true));
         Tested(rec.Snapshot().Length == 2 && rec.Snapshot(true).Length == 2, "Black Box time window");
         using (var read = Image.FromFile(gif))
-            {
+        {
             int count = read.GetFrameCount(System.Drawing.Imaging.FrameDimension.Time);
             Tested(count == 2, $"Black Box GIF ({count} frames)");
         }
@@ -68,7 +68,7 @@ internal sealed partial class Host
         using (var reflex = new Reflex(a)) { reflex.Show(); reflex.Close(); }
 
         var doc = new Scan("", [new("001", .1, .1, .15, .1), new("Gamma", .6, .1, .15, .1), new("002", .1, .6, .15, .1), new("Vega", .6, .6, .15, .1)]);
-        var rows = doc.Lines([.5]);
+        var rows = doc.Lines(doc.Suggest());
         Tested(rows.Length == 2 && rows[1].Cells[1] == "Vega", "Stitch OCR geometry");
         using (var lab = new DataLab())
         {
@@ -76,6 +76,7 @@ internal sealed partial class Host
             lab.Example();
             for (int i = 0; i < 60 && !lab.ExampleReady; i++) await Task.Delay(100);
             Tested(lab.ExampleReady, "Visual SQL and Ghost lookup");
+            await Task.Delay(750);
             using var picture = new Bitmap(lab.Width, lab.Height);
             lab.DrawToBitmap(picture, new Rectangle(Point.Empty, lab.Size));
             picture.Save("tables.png", System.Drawing.Imaging.ImageFormat.Png);
