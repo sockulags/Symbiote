@@ -75,7 +75,7 @@ internal sealed class Capture : IDisposable
     Windows.Graphics.SizeInt32 size;
     byte[] buffer = [];
     readonly RegionSpec region;
-    long lastFrame;
+    Direct3D11CaptureFrame? latest;
     int busy;
     volatile bool disposed;
     Bitmap? pending;
@@ -88,7 +88,7 @@ internal sealed class Capture : IDisposable
         item = CreateItem(window);
         size = item.Size;
         device = CreateDevice();
-        pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, Format, 2, size);
+        pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, Format, 3, size);
         session = pool.CreateCaptureSession(item);
         try
         {
@@ -100,15 +100,31 @@ internal sealed class Capture : IDisposable
         catch { Dispose(); throw; }
     }
 
-    public Bitmap? Take() => Interlocked.Exchange(ref pending, null);
+    public Bitmap? Take()
+    {
+        if (!disposed) Pump();
+        return Interlocked.Exchange(ref pending, null);
+    }
     void Closed(GraphicsCaptureItem sender, object args) => Failed = true;
 
-    async void Frame(Direct3D11CaptureFramePool sender, object args)
+    // Keep the most recent surface even if the application stops painting immediately afterwards.
+    void Frame(Direct3D11CaptureFramePool sender, object args)
+    {
+        try
+        {
+            var next = sender.TryGetNextFrame();
+            if (next != null) Interlocked.Exchange(ref latest, next)?.Dispose();
+            if (disposed) Interlocked.Exchange(ref latest, null)?.Dispose();
+        }
+        catch { Failed = true; }
+    }
+
+    async void Pump()
     {
         if (disposed || Interlocked.Exchange(ref busy, 1) != 0) return;
         try
         {
-            using var frame = sender.TryGetNextFrame();
+            using var frame = Interlocked.Exchange(ref latest, null);
             if (frame == null) return;
             var next = frame.ContentSize;
             if (next.Width < 1 || next.Height < 1) return;
@@ -116,13 +132,9 @@ internal sealed class Capture : IDisposable
             {
                 size = next;
                 frame.Dispose();
-                pool.Recreate(device, Format, 2, size);
+                pool.Recreate(device, Format, 3, size);
                 return;
             }
-            int delay = (int)Math.Max(0, 115 - (Environment.TickCount64 - lastFrame));
-            if (delay > 0) await Task.Delay(delay);
-            if (disposed) return;
-            lastFrame = Environment.TickCount64;
             using var copy = await SoftwareBitmap.CreateCopyFromSurfaceAsync(frame.Surface);
             if (disposed) return;
             int width = copy.PixelWidth, height = copy.PixelHeight;
@@ -149,6 +161,7 @@ internal sealed class Capture : IDisposable
         disposed = true;
         item.Closed -= Closed;
         pool.FrameArrived -= Frame;
+        Interlocked.Exchange(ref latest, null)?.Dispose();
         session.Dispose();
         pool.Dispose();
         device.Dispose();

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Symbiote;
 
 public enum ViewMode { Image, Value, Chart, Gauge }
-public enum Operation { Add, Subtract, Multiply, Divide, Percent, Greater, Less, Equal }
+public enum Operation { Add, Subtract, Multiply, Divide, Percent, Greater, Less, Equal, Identity }
 public enum Signal { Change, Text, Above, Below, Green, Red, Blue, Rise, Fall, Contains }
 
 public record RegionSpec(double X, double Y, double Width, double Height)
@@ -34,6 +34,7 @@ public record Link(Guid Left, Operation Op, Guid Right)
             Operation.Percent => 100 * x / y,
             Operation.Greater => x > y ? 1 : 0,
             Operation.Less => x < y ? 1 : 0,
+            Operation.Identity => x,
             Operation.Equal => x == y ? 1 : 0,
             _ => double.NaN
         };

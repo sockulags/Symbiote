@@ -37,7 +37,7 @@ internal sealed partial class Host
             { Pass(t, false); t.Rescue(); t.Show(); t.Activate(); });
         m.Items.Add(new ToolStripSeparator());
         m.Add("Kom igång", Welcome);
-        m.Add("Avsluta Symbiote", Quit);
+        m.Add("Avsluta Symbiote", () => Quit());
     }
 
     void Demo()
@@ -89,7 +89,8 @@ internal sealed partial class Host
         finally { selecting = false; }
     }
 
-    public string Describe(Snip n) => n.Link is Link l
+    public string Describe(Snip n) => n.Link is { Op: Operation.Identity } simple
+        ? tiles[simple.Left].Node.Name : n.Link is Link l
         ? $"{tiles[l.Left].Node.Name} {Operators[(int)l.Op]} {tiles[l.Right].Node.Name}"
         : n.Demo > 0 ? "Simulering" : n.Source?.Process ?? "";
 

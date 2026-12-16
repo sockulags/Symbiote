@@ -8,3 +8,5 @@
 out/
 artifacts/
 *.zip
+smoke.log
+demo.png

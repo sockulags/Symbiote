@@ -61,7 +61,7 @@ För Codex CLI kan du använda följande i PowerShell med din sökväg.
 codex mcp add symbiote -- 'C:\Tools\Symbiote\Symbiote.exe' --mcp
 ~~~
 
-Be agenten att lista delade utsnitt, läsa historik och föreslå en graf eller ett larm. Verktygen är list_snips, read_snip, get_history, propose_widget och propose_monitor. Förslag granskas i systemfältet. Agenten väljer bland graf, mätare och tal samt samma villkor som den lokala tolken. Ingen godtycklig kod, inga automatiska klick. Klienten sköter modellen, inloggningen och eventuella kostnader.
+Be agenten att lista delade utsnitt, läsa historik och föreslå en graf eller ett larm. Verktygen är list_snips, read_snip, get_history, propose_widget och propose_monitor. Förslag granskas i systemfältet. Agenten kan skapa en ny namngiven ruta från ett värde eller föreslå en beräkning på två delade källor (title, otherId och operation). Den väljer bland graf, mätare och tal samt samma villkor som den lokala tolken. Ingen godtycklig kod, inga automatiska klick. Klienten sköter modellen, inloggningen och eventuella kostnader.
 
 ### Integritet
 

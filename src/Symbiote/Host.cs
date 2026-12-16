@@ -18,8 +18,9 @@ internal sealed partial class Host : ApplicationContext
     bool busy, selecting, quitting, dirty, serving;
     long next;
 
-    internal Host()
+    internal Host(string? testFile = null)
     {
+        if (testFile != null) file = testFile;
         keys = new KeysWindow(() => Select());
         tray = new NotifyIcon
         {
@@ -32,6 +33,7 @@ internal sealed partial class Host : ApplicationContext
         Restore();
         clock.Tick += (_, _) => Tick();
         clock.Start();
+        if (testFile != null) return;
         if (tiles.Count == 0) keys.BeginInvoke(Welcome);
         else if (!keys.Active) Notify("Genvägen används redan", "Dubbelklicka i systemfältet för ett nytt utsnitt.");
     }
@@ -171,7 +173,7 @@ internal sealed partial class Host : ApplicationContext
         finally { busy = false; }
     }
 
-    void Quit()
+    void Quit(bool exit = true)
     {
         quitting = true;
         clock.Stop();
@@ -182,7 +184,7 @@ internal sealed partial class Host : ApplicationContext
         tray.Visible = false;
         tray.Dispose();
         keys.Dispose();
-        ExitThread();
+        if (exit) ExitThread();
     }
 
     void Share(Tile t)
@@ -220,14 +222,24 @@ internal sealed partial class Host : ApplicationContext
         finally { serving = false; }
     }
 
+    void Accept(Tile t, Proposal p)
+    {
+        if (p.Formula == null) Apply(t, p.Instruction);
+        else Add(new Snip { Name = p.Name, View = p.Instruction.View!.Value, Link = p.Formula,
+            X = t.Left, Y = t.Bottom + 12, Width = t.Width, Height = 210 });
+    }
+
     void Review()
     {
         while (proposals.TryDequeue(out var p))
         {
             if (!tiles.TryGetValue(p.Id, out var t) || !t.Shared) continue;
-            if (MessageBox.Show(t, $"Använd förslaget för {t.Node.Name}?\n\n{p.Instruction.Summary}",
+            if (p.Formula != null && (!tiles.TryGetValue(p.Formula.Right, out var other) || !other.Shared)) continue;
+            var question = p.Formula == null ? $"Byt larm för {t.Node.Name}?" :
+                $"Skapa {p.Name} från {Describe(new Snip { Link = p.Formula })}?";
+            if (MessageBox.Show(t, $"{question}\n\n{p.Instruction.Summary}",
                 "Granska agentförslag", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                Apply(t, p.Instruction);
+                Accept(t, p);
             return;
         }
     }

@@ -64,4 +64,9 @@ Check(proposal?.Instruction.View == ViewMode.Chart && a.View == ViewMode.Image, 
 var message = JsonSerializer.Serialize(new { method = "tools/call", id = 5, @params = new { name = "read_snip", arguments = new { id = a.Id } } });
 var reply = await Bridge.Reply(message, r => Task.FromResult(JsonSerializer.Serialize(new { result = Execute(r) })));
 Check(reply!.Contains("current") && reply.Contains("\"isError\":false"), "MCP call end to end");
+try { Execute(new("propose_widget", a.Id, "chart", "Test", b.Id, "add")); throw new Exception("Leaked second source"); }
+catch (InvalidOperationException) { Check(true, "Unshared second source rejected"); }
+Bridge.Execute(new("propose_widget", a.Id, "chart", "Cost", b.Id, "subtract"),
+    [(a, state), (b, state)], p => proposal = p);
+Check(proposal?.Formula == new Link(a.Id, Operation.Subtract, b.Id) && proposal.Name == "Cost", "Agent widget formula");
 Console.WriteLine($"{count} checks passed");
