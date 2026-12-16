@@ -2,7 +2,7 @@
 
 [![Windows](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml/badge.svg)](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml)
 
-Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Förhandsversion 0.5.
+Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Version 1.0.0 för Windows x64.
 
 ![Windows-demon med simulerade värden, mätare och en beräknad differens](docs/preview.png)
 
@@ -13,6 +13,73 @@ Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en
 3. Tryck **Win + Skift + X** eller dubbelklicka på ögat i systemfältet. Dra över exempelvis siffrorna i Kalkylatorn. Esc avbryter. Markeringens mitt väljer ett fönster, kanterna klipps till fönstret.
 4. Flytta med musen, skala med hjul eller nedre högra hörnet. Högerklicka för att välja vy, genomskinlighet, fästa överst, pausa, kopiera, byta källa, stänga av OCR eller exportera CSV. Ctrl+C kopierar avläst text eller bilden när text saknas.
 5. Klickgenomsläpp återställs från systemfältet. Där kan du också starta demon igen, hitta försvunna rutor och avsluta. Ta bort beräknade rutor före deras källor.
+
+## Studion i 1.0
+
+![Studion i en Windows-körning](docs/studio.png)
+
+Öppna **Studion** från välkomstfönstret, ögat i systemfältet eller en rutas högerklicksmeny. Listan överst väljer källa. De tidigare verktygen finns kvar under **Verktyg** när du högerklickar på en ruta.
+
+**Prova på en minut.** Klicka på Demo och dra från Koppla på A till B. Välj differens. Öppna Studion från resultatrutan och välj What If. Ändra A med reglaget och prova ett mål på 50. Jämför med grafen på skrivbordet som fortsätter visa verkliga mätningar. Välj sedan A och öppna Bläck med gränsen 80.
+
+### Portals och Reality Brushes
+
+Klicka på **Portals**, rita i ett annat öppet fönster och aktivera det. Portalen är en klickgenomsläpplig spegling som visas när målfönstret är aktivt. Den följer fönstrets flytt och storlek med relativa koordinater. Klick går till programmet bakom. Lagren tas bort från ögats meny och sparas inte vid avslut.
+
+**Reality Brushes** använder rektanglar. Markera ord med Highlight, skriv en anteckning med Explain eller gör en sensor med Monitor. Translate översätter enskilda ord med en lokal engelsk-svensk ordlista och egna par som Invoice=Faktura. Calculate multiplicerar enskilda tal med en angiven faktor och lägger på en enhet. Kontrollera OCR-tolkningen. Redact är bara ett visuellt lager. Använd aldrig Redact för att skydda hemligheter. Underliggande information kan synas vid skärmdelning, fönsterbyte och inspelning.
+
+### What If, Forensics och Muscle Memory
+
+- **What If** tar en ögonblicksbild av den öppna beräkningskedjan. Ange min, max och värde för varje valfri ingång och tryck på knappen bredvid. Samma min och max låser ingången. Välj målruta och önskat resultat för att söka en lösning. Saknade ingångar simuleras som 0. Titta på restfelet, särskilt vid division och logiska villkor. Sökningen är numerisk och hittar inte alltid en exakt lösning. Simuleringen skriver aldrig till källor, larm, historik, MCP eller nätverk.
+- **Forensics** visar upp till 3 000 ändringar och larm från vald ruta och dess källor. Visa alla källor tar med övriga rutor. Dra reglaget, välj en rad eller hoppa till föregående larm. Med Black Box redan aktiverat syns närmaste tillgängliga bilder inom en sekund från upp till fyra rutor. HTML-rapporten täcker ±30 sekunder kring markören och innehåller mätningar och text. Bilder kräver ett aktivt val, högst 20. Granska rapporten före delning. Tidsordning är inte bevis på orsak.
+- **Muscle Memory** använder ID som PROJ-42. Skriv ett ID i ärendelistan och välj Öppna, eller ange prefixet PROJ och välj Följ ID på ett snävt textutsnitt. Två mätningar med samma ID krävs för byte. Välj rutor, placera dem och spara anteckningar, filreferenser och ett SQL-utkast. Hämta SQL kopierar den aktuella frågan från Visual SQL. Texten återställs som utkast. Inga dokument öppnas och ingen SQL körs automatiskt. Dolda rutor fortsätter mäta. När fönstret stängs slutar ID-bevakningen. Glöm raderar ett sparat ärende. Vyer gäller befintliga rutor, inte godtyckliga externa program.
+
+### Bläck och DNA
+
+![Bläck reagerar på belastning i demonstrationen](docs/pet.png)
+
+- **Bläck** reagerar på valt mätvärde, en övre eller undre gräns, aktiva larm och några statusord. Till exempel ger failed och error panik, build och deploy rörelse och offline ett viloläge. Efter 16 sekunder utan ändrat textvärde somnar Bläck. Dra för att flytta, högerklicka för att stänga.
+- **DNA** skapar recept i JSON eller som en QR-kod i en PNG-fil. Större recept kräver JSON. Beroenden följer med. Importen binder varje ingång till en lokal ruta som du väljer och skapar nya vyer och beräkningar. Använd rätt typ av källa med samma enhet och eventuell lokal Lab-kalibrering. Kontrollera namn och larmtexter före delning. De ingår i receptet. Bilder, mätvärden, fönsteridentifierare, API-nycklar, delningsrättigheter och automatisk kopiering följer inte med. Ett recept är inte krypterat. Distill används för att paketera själva programmet.
+
+### Invisible API
+
+Tjänsten är avstängd från början. Välj **Starta lokalt**, välj en ruta, ange alias exempelvis order-count, fyll i eventuell enhet och välj **Dela tal**. API:t lyssnar på http://127.0.0.1:47391. Endast den här datorn har åtkomst. Den tillfälliga nyckeln ger åtkomst till alla sensorer som du delar i API-panelen. Kopiera nyckeln, öppna Swagger UI och använd Authorize. Stängning av panelen stoppar inte tjänsten. Återkalla en sensor eller välj **Stoppa och återkalla**. En ny session får en ny nyckel.
+
+| Sökväg | Funktion |
+| --- | --- |
+| /swagger/index.html | Swagger UI på den lokala datorn |
+| /openapi.json | OpenAPI 3-schema utan mätvärden |
+| /api/sensors | Alla uttryckligen API-delade värden |
+| /api/sensors/order-count | En sensor med valt alias |
+| /ws | WebSocket med hela listan vid uppdateringar |
+| /metrics | Prometheus-mätvärden |
+
+Använd Authorization med Bearer-nyckeln för data, mätvärden och WebSocket-anslutning. Sätt aldrig nyckeln i en URL. Dokumentationen och schemat är åtkomliga lokalt utan nyckel. Använd en WebSocket-klient som kan ange egna HTTP-huvuden. Anrop från främmande webbsidor blockeras. Skapa SDK skriver en mapp med OpenAPI, Python, TypeScript, C# och PowerShell utan nyckel. Python och PowerShell läser SYMBIOTE_TOKEN. TypeScript-klienten är avsedd för exempelvis Node.js.
+
+~~~powershell
+# Kopiera den lokala API-nyckeln i Symbiote först.
+$env:SYMBIOTE_TOKEN = Get-Clipboard
+$headers = @{ Authorization = "Bearer $env:SYMBIOTE_TOKEN" }
+Invoke-RestMethod -Uri http://127.0.0.1:47391/api/sensors -Headers $headers
+Remove-Item Env:\SYMBIOTE_TOKEN
+~~~
+
+Mätvärden markeras stale när ett tal saknas eller om mätningen är äldre än sex sekunder. Tiden gäller avläsningen. Ett program som visar ett fruset värde kan fortfarande mätas. Ingen OCR-text eller bild skickas via API eller Hive. Delning med MCP är en separat, mer omfattande behörighet.
+
+### Hive Mind
+
+Använd endast datorer och nät där du har tillstånd. Tjänsten gör inga automatiska ändringar i brandväggen. Starta den enbart på sändaren.
+
+1. Välj en lokal privat IPv4-adress i Hive-panelen, starta TLS och bekräfta. Tjänsten använder TCP 47392 på just den adressen. Windows kan fråga om nätverksåtkomst.
+2. Välj en sensor, sätt alias och eventuell enhet, välj **Dela tal** och sedan **Kopiera parkod**. Koden är en hemlighet för den sensorn och innehåller adress, nyckel och certifikatets SHA-256. Överför den via en godkänd säker kanal. Alla som får koden och har nätåtkomst kan läsa det delade talet.
+3. På mottagaren kopierar du koden, väljer **Anslut via kod**, kontrollerar avsändare och certifikat och bekräftar. Ingen server behövs där. Rutan kan kopplas till lokala beräkningar. Upprepa för fler sensorer.
+4. Ta bort mottagarens ruta för att koppla från. Återkalla på sändaren för att göra koden obrukbar för alla. Parkoppling, server och fjärrberoende rutor är sessionsbundna. Starta om och parkoppla på nytt efter högst 72 timmar. Båda datorerna behöver rätt tid.
+
+Nycklar lagras inte av Symbiote på disk. Windows urklippshistorik eller synkronisering kan lagra kopior. Ärendevyerna sparas i klartext i en fil som slutar på .contexts.json intill arbetsytan. Granska även vilka namn, mätvärden och dokumentreferenser du får använda på jobbet.
+
+### Verifiera bygget
+
+Zippen innehåller filen SHA256SUMS.txt för kontroll av Symbiote.exe och packages.json med NuGet-beroenden. Jämför även kontrollsumman med byggloggen i GitHub Actions. En kontrollsumma ersätter inte en digital signatur. Programmet är osignerat. De automatiska TLS-testerna använder två ändpunkter på samma dator.
 
 ## Börja med två system på 30 sekunder
 
@@ -124,4 +191,4 @@ Arbetsytan sparas i %LOCALAPPDATA%\Symbiote\workspace.json i klartext, inklusive
 
 .NET 10 SDK och Windows x64 för hela körningen. Kör ./build.ps1 i PowerShell 7. Skriptet bygger, kör kontroller, publicerar en fristående exe, testar ett Windows-fönster och kontrollerar MCP över stdio. Windows-testet följer en flyttad kontroll, läser ett tal via OCR, skapar en graf med en MCP-klient och återställer en temporär arbetsyta. Bildtestet hoppas över om Windows rapporterar att fångst saknas och OCR-testet hoppas över om inget språk finns. Läs smoke.log i byggloggen. På Linux kan du korskompilera med dotnet build -c Release och köra kärntesterna med dotnet run --project tests.
 
-Kärnan i src/Core är plattformsoberoende. Gränssnittet är WinForms med egen rendering. Bildmotorn använder Direct3D 11 och Windows Graphics Capture. Den kopierar hela källfönstret före beskärning, så stora eller många rutor kan bli resurskrävande. Detta är en tidig version för manuell utvärdering.
+Kärnan i src/Core är plattformsoberoende. Gränssnittet är WinForms med egen rendering. Bildmotorn använder Direct3D 11 och Windows Graphics Capture. Den kopierar hela källfönstret före beskärning, så stora eller många rutor kan bli resurskrävande. Prova med demodata innan du använder system med känslig information.

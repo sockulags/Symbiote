@@ -127,7 +127,12 @@ internal static class Program
                         g.Clear(Color.White);
                         g.DrawString("12345", font, Brushes.Black, 18, 12);
                     }
-                    var text = await Vision.Read(digits);
+                    var cache = new OcrCache();
+                    var first = await cache.Read(digits);
+                    var text = first.Text;
+                    if (!ReferenceEquals(first, await cache.Read(digits))) throw new Exception("No OCR cache hit");
+                    digits.SetPixel(0, 0, Color.Red);
+                    if (ReferenceEquals(first, await cache.Read(digits))) throw new Exception("OCR cache stale");
                     if (Numbers.Extract(text) != 12345) throw new Exception("OCR received: " + text);
                     File.AppendAllText(log, "OCR number OK\n");
                 }

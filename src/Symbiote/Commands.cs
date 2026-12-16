@@ -170,7 +170,7 @@ internal sealed partial class Host
     void Apply(Tile t, Instruction plan)
     {
         var n = t.Node;
-        if (n.Source == null && plan.Rule?.Signal is Signal.Change or Signal.Red or Signal.Green or Signal.Blue)
+        if (n.Source == null && t.Mirror == null && plan.Rule?.Signal is Signal.Change or Signal.Red or Signal.Green or Signal.Blue)
         {
             Notify("Kräver ett bildutsnitt", "Prova en talgräns eller ”texten ändras” på beräknade värden.");
             return;
@@ -188,7 +188,7 @@ internal sealed partial class Host
         try
         {
             if (!string.IsNullOrEmpty(t.State.Current?.Text)) Clipboard.SetText(t.State.Current.Text);
-            else if (t.Feed?.Image is Bitmap b) Clipboard.SetImage(b);
+            else if (t.Picture is Bitmap b) Clipboard.SetImage(b);
             else Notify("Inget värde", "Väntar på data från källan.");
         }
         catch (Exception e) { Notify("Urklipp", e.Message); }
@@ -231,7 +231,7 @@ internal sealed partial class Host
             using var d = new Studio("Utseende");
             var name = d.Field(n.Name);
             d.Caption("Vy", 22);
-            int first = n.Source == null ? 1 : 0;
+            int first = n.Source == null && t.Mirror == null ? 1 : 0;
             string[] modes = ["Bild", "Värde", "Graf", "Mätare 0–100"];
             var view = d.Pick(modes[first..], (int)n.View - first);
             d.Caption("Opacitet", 22);

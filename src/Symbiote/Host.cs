@@ -90,6 +90,11 @@ internal sealed partial class Host : ApplicationContext
     {
         var tile = new Tile(this, node, hwnd);
         if (node.Link is Link link) tile.Transient = tiles[link.Left].Transient || tiles[link.Right].Transient;
+        if (node.Link is { Op: Operation.Identity } id && node.MirrorInput)
+        {
+            tile.Mirror = tiles[id.Left];
+            if (node.View == ViewMode.Image && tile.Mirror.Feed == null && tile.Mirror.Mirror == null) node.View = ViewMode.Value;
+        }
         tiles.Add(node.Id, tile);
         tile.Show();
         Save();
@@ -195,7 +200,12 @@ internal sealed partial class Host : ApplicationContext
                     double value = n.Demo == 1 ? 62 + Math.Sin(time / 4) * 24 : 38 + 12 * Math.Cos(time / 3);
                     reading = Reading.Numeric(now, Math.Round(value, 1));
                 }
-                if (n.Link is Link l)
+                if (t.Mirror is Tile mirror)
+                {
+                    reading = mirror.State.Current;
+                    if (reading == null) t.Status = "Väntar på lokal källa";
+                }
+                else if (n.Link is Link l)
                 {
                     var value = l.Calculate(tiles[l.Left].State.Current?.Number, tiles[l.Right].State.Current?.Number);
                     if (value.HasValue) reading = Reading.Numeric(now, value);

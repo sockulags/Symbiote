@@ -188,7 +188,7 @@ internal sealed class Sharing : Bench
         if (MessageBox.Show(this, $"Dela mätvärde, enhet, tid och status för {t.Node.Name} som {name} via {(network ? "Hive" : "lokalt API")}?", "Numerisk delning", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         channel.Server.Share(name, unit.Text);
         channel.Names.Add(t.Node.Id, name);
-        channel.Update(t);
+        channel.Update(t); t.Broadcast = true; t.Show();
         RefreshData();
     }
     void RefreshData()

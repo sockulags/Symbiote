@@ -21,6 +21,7 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
             return new(b.X + x, b.Y + y, w, h);
         }
     }
+    readonly OcrCache cache = new();
     int generation;
     int waiting;
     bool sampling;
@@ -28,7 +29,7 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
     public void Stop(string reason)
     {
         generation++;
-        Scan = null;
+        Scan = null; cache.Clear();
         capture?.Dispose();
         capture = null;
         Image?.Dispose();
@@ -111,7 +112,7 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
             if (node.Ocr)
             {
                 using var snapshot = (Bitmap)Image.Clone();
-                try { scan = await Task.Run(() => Vision.Scan(snapshot)); text = scan.Text; }
+                try { scan = await Task.Run(() => cache.Read(snapshot)); text = scan.Text; }
                 catch { if (token == generation) Warning = "OCR saknas"; }
             }
             if (generation != token) return null;
@@ -130,4 +131,51 @@ internal sealed class Feed(Snip node, nint hwnd) : IDisposable
     }
 
     public void Dispose() => Stop("Stängd");
+}
+// OCR processes immutable copies on a worker thread. Cache only the latest result and digest,
+// never the raw screenshot. A generation prevents an in-flight read from repopulating a cleared cache.
+internal sealed class OcrCache
+{
+    readonly object gate = new();
+    int revision;
+    byte[]? digest;
+    Scan? saved;
+    public void Clear()
+    {
+        lock (gate) { revision++; digest = null; saved = null; }
+    }
+    public async Task<Scan> Read(Bitmap image)
+    {
+        int start;
+        lock (gate) start = revision;
+        var hash = Hash(image);
+        lock (gate)
+        {
+            if (saved != null && hash.AsSpan().SequenceEqual(digest)) return saved;
+        }
+        var result = await Vision.Scan(image);
+        lock (gate)
+        {
+            if (revision == start) { digest = hash; saved = result; }
+        }
+        return result;
+    }
+    static byte[] Hash(Bitmap image)
+    {
+        using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        sha.AppendData(BitConverter.GetBytes(image.Width));
+        var data = image.LockBits(new Rectangle(Point.Empty, image.Size), System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        try
+        {
+            var row = new byte[image.Width * 4];
+            for (int y = 0; y < image.Height; y++)
+            {
+                Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, row.Length);
+                sha.AppendData(row);
+            }
+            return sha.GetHashAndReset();
+        }
+        finally { image.UnlockBits(data); }
+    }
 }

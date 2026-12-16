@@ -38,7 +38,16 @@ internal sealed class Memory : Bench
         prefix = Field("PROJ", 98);
         automatic = Tool(new CheckBox { AutoSize = true, Text = "Följ ID" });
         entries = Choices(book.Entries.Keys.ToArray());
-        ActionButton("Öppna", () => Switch(entries.Text));
+        entries.DropDownStyle = ComboBoxStyle.DropDown;
+        entries.MaxLength = 48;
+        ActionButton("Öppna", () =>
+        {
+            automatic.Checked = false;
+            var id = entries.Text.Trim().ToUpperInvariant();
+            if (!Regex.IsMatch(id, @"^[A-Z][A-Z0-9]{0,20}-\d{1,12}$")) throw new InvalidOperationException("Skriv ett ID, exempelvis PROJ-42.");
+            Switch(id);
+        });
+        ActionButton("Välj rutor", Choose);
         ActionButton("Spara vy", SaveCurrent, true);
         ActionButton("Hämta SQL", () => sql!.Text = host.CurrentQuery);
         ActionButton("Glöm", Forget);
@@ -68,6 +77,23 @@ internal sealed class Memory : Bench
         Every(450, Track);
         FormClosing += (_, e) => { if (active != "" && pending) Guard(SaveCurrent); };
     }
+    void Choose()
+    {
+        if (active == "") throw new InvalidOperationException("Öppna ett ärende först.");
+        var tiles = host.All.Where(t => !t.Transient).ToArray();
+        using var form = new Studio("Synliga rutor");
+        form.Caption("Dolda rutor fortsätter mäta. Inspelade och delade rutor behålls synliga.", 54);
+        var items = form.Items(tiles.Select(t => t.Node.Name).ToArray());
+        for (int i = 0; i < tiles.Length; i++) items.SetItemChecked(i, tiles[i].Visible);
+        form.Button("Spara vy", () =>
+        {
+            for (int i = 0; i < tiles.Length; i++)
+                if (!tiles[i].IsDisposed) tiles[i].Visible = items.GetItemChecked(i) || AlwaysVisible(tiles[i]);
+            Guard(SaveCurrent);
+        }, true);
+        form.ShowDialog(this);
+    }
+    static bool AlwaysVisible(Tile t) => t.Shared || t.Broadcast || t.Recorder != null;
     void Track()
     {
         if (tracker.IsDisposed) { Close(); return; }
@@ -112,7 +138,7 @@ internal sealed class Memory : Bench
                 var t = host.All.FirstOrDefault(t => t.Node.Id == pos.Id);
                 if (t == null) continue;
                 t.Bounds = new Rectangle(pos.X, pos.Y, pos.Width, pos.Height);
-                t.Rescue(); t.Visible = pos.Visible;
+                t.Rescue(); t.Visible = pos.Visible || AlwaysVisible(t);
             }
             host.Save();
             host.SetQuery(sql.Text);

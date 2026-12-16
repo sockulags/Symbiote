@@ -76,6 +76,11 @@ internal sealed class Layer : Form
         Shown += (_, _) => { Desktop.PassThrough(Handle, true); clock.Start(); };
         clock.Tick += (_, _) => Follow();
     }
+    internal static Rectangle Position(RegionSpec crop, Rectangle windowBounds)
+    {
+        var (x, y, w, h) = crop.Pixels(windowBounds.Width, windowBounds.Height);
+        return new(windowBounds.X + x, windowBounds.Y + y, w, h);
+    }
     void Follow()
     {
         if (tile?.IsDisposed == true || Desktop.App(window) != target.Process) { Close(); return; }
@@ -86,8 +91,7 @@ internal sealed class Layer : Form
         }
         var b = Desktop.Bounds(window);
         if (b.IsEmpty || b.Width < 1 || b.Height < 1) { Hide(); return; }
-        var (x, y, w, h) = target.Region.Pixels(b.Width, b.Height);
-        Bounds = new(b.X + x, b.Y + y, w, h);
+        Bounds = Position(target.Region, b);
         if (!Visible) Show();
         if (feed != null)
         {
@@ -108,7 +112,7 @@ internal sealed class Layer : Form
         var g = e.Graphics;
         if (mode == PaintMode.Portal)
         {
-            if (tile?.Feed?.Image is Bitmap b && !tile.Node.Paused)
+            if (tile?.Picture is Bitmap b)
             {
                 double scale = Math.Min(Width / (double)b.Width, Height / (double)b.Height);
                 var w = (int)(b.Width * scale); var h = (int)(b.Height * scale);

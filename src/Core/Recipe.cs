@@ -60,7 +60,8 @@ public record Recipe(int Version, Gene[] Items)
             result.Add(new Snip
             {
                 Name = g.Name,
-                View = g.View == ViewMode.Image ? ViewMode.Value : g.View,
+                View = g.View,
+                MirrorInput = link.Op == Operation.Identity,
                 X = Math.Clamp(g.X, -32000, 32000),
                 Y = Math.Clamp(g.Y, -32000, 32000),
                 Width = Math.Clamp(g.Width, 238, 2000),

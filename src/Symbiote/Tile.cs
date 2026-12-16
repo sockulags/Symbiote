@@ -8,6 +8,8 @@ internal sealed class Tile : Form
     readonly Host host;
     public readonly Snip Node;
     public readonly Feed? Feed;
+    internal Tile? Mirror;
+    internal Bitmap? Picture => Node.Paused ? null : Feed?.Image ?? Mirror?.Picture;
     public readonly MonitorState State = new();
     internal Recorder? Recorder;
     internal bool Anomaly;
@@ -155,7 +157,7 @@ internal sealed class Tile : Form
 
         var box = new Rectangle(1, TopBar, Width - 2, Height - TopBar - BottomBar);
         if (status != null) Design.Text(g, status, box, Gold, 11, false, TextFormatFlags.HorizontalCenter);
-        else if (Node.View == ViewMode.Image && Feed?.Image is Bitmap b)
+        else if (Node.View == ViewMode.Image && Picture is Bitmap b)
         {
             var scale = Math.Min((double)box.Width / b.Width, (double)box.Height / b.Height);
             int w = (int)(b.Width * scale), h = (int)(b.Height * scale);

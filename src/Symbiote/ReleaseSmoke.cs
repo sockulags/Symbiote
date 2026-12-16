@@ -40,6 +40,16 @@ internal sealed partial class Host
             pet.Close();
         }
         Tested(Creature.React(null, false, false, false) == Mood.Faint && Creature.React(new(DateTimeOffset.Now, null, "failed"), false, false, false) == Mood.Panic, "Pet state transitions");
+        var region = new RegionSpec(.25, .25, .5, .5);
+        Tested(Layer.Position(region, new(200, 100, 800, 400)) == new Rectangle(400, 200, 400, 200) &&
+            Layer.Position(region, new(-800, 0, 400, 200)) == new Rectangle(-700, 50, 200, 100), "Portal follows moved and resized window coordinates");
+        using (var portal = new Layer(PaintMode.Portal, new("fixture", "target", region), 0, a, "", ""))
+        using (var preview = new Bitmap(240, 120))
+        {
+            portal.Size = preview.Size;
+            portal.DrawToBitmap(preview, new Rectangle(Point.Empty, preview.Size));
+            Tested(preview.GetPixel(1, 1).ToArgb() == Design.Mint.ToArgb(), "Portal bitmap rendering");
+        }
         var path = Path.Combine(dir, "recipe.png");
         File.WriteAllBytes(path, Recipe.Create([a.Node, b.Node, c.Node]).Png());
         var recipe = Dna.ReadPng(path);
