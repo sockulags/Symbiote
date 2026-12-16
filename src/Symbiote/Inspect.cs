@@ -66,6 +66,7 @@ internal sealed class Inspect : Bench
     readonly Host host;
     readonly Rectangle origin;
     readonly Label tip;
+    readonly Button infer;
     Point? start;
     Rectangle selection;
     Scan? scan;
@@ -88,6 +89,13 @@ internal sealed class Inspect : Bench
         Tools.SetFlowBreak(Tools.Controls[^1], true);
         tableName = Field("Data", 120);
         options = Field("", 285);
+        infer=ActionButton("Läs rubriker",()=>
+        {
+            if(scan==null || scan.Words.Length==0) throw new InvalidOperationException("Vänta på OCR. Ingen text hittades.");
+            if(cuts.Count==0)cuts.AddRange(scan.Suggest());
+            options.Text=string.Join(",",scan.Lines(cuts.ToArray())[0].Cells);
+            view!.Invalidate();
+        });
         ActionButton("Använd", Apply, true);
         ActionButton("Nollställ", Reset);
         tip = Tool(new Label { AutoSize = true, ForeColor = Lilac, Padding = new Padding(5, 6, 0, 0) });
@@ -127,7 +135,7 @@ internal sealed class Inspect : Bench
         options.Visible = mode.SelectedIndex >= 2;
         options.PlaceholderText = "Kolumner, t.ex. Id,Kund,Pris";
         options.Text = mode.SelectedIndex >= 3 ? "0,100" : "";
-        tableName.Visible = mode.SelectedIndex == 2;
+        infer.Visible=tableName.Visible = mode.SelectedIndex == 2;
         tip.Text = mode.SelectedIndex switch
         {
             0 => "Dra för att mäta. Sök eller kopiera text i området.",
@@ -146,7 +154,9 @@ internal sealed class Inspect : Bench
             selection = RegionOf(start!.Value, p);
             if (mode.SelectedIndex == 1) { marks.Add(selection); selection = Rectangle.Empty; }
         }
-        else if (mode.SelectedIndex == 2) { cuts.Add((double)p.X / image.Width); cuts.Sort(); }
+        else if (mode.SelectedIndex == 2) { double x=(double)p.X/image.Width;
+            if(cuts.RemoveAll(c=>Math.Abs(c-x)<.008)==0)cuts.Add(x);
+            cuts.Sort(); }
         else points.Add(p);
         view.Invalidate();
     }

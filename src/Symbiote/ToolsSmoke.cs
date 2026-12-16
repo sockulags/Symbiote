@@ -57,8 +57,12 @@ internal sealed partial class Host
         rec.Push(dial, now.AddSeconds(1), "end");
         var gif = Path.Combine(dir, "clip.gif");
         Recorder.Gif(gif, rec.Snapshot(true));
+        Tested(rec.Snapshot().Length == 2 && rec.Snapshot(true).Length == 2, "Black Box time window");
         using (var read = Image.FromFile(gif))
-            Tested(rec.Snapshot().Length == 2 && read.GetFrameCount(System.Drawing.Imaging.FrameDimension.Time) == 2, "Black Box clip and GIF");
+            {
+            int count = read.GetFrameCount(System.Drawing.Imaging.FrameDimension.Time);
+            Tested(count == 2, $"Black Box GIF ({count} frames)");
+        }
         using (var replay = new Replay(a, [], false)) { replay.Show(); replay.Close(); }
         using (var trends = new Trends([a, b, c], a)) { trends.Show(); trends.Close(); }
         using (var reflex = new Reflex(a)) { reflex.Show(); reflex.Close(); }

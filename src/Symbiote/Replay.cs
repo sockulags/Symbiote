@@ -1,5 +1,4 @@
 using System.Drawing.Imaging;
-using System.Windows.Media.Imaging;
 
 namespace Symbiote;
 
@@ -46,19 +45,55 @@ internal sealed class Recorder
 
     internal static void Gif(string path, IEnumerable<Recorded> sequence)
     {
-        var encoder = new GifBitmapEncoder();
-        DateTimeOffset? last = null;
-        foreach (var item in sequence)
+        var items = sequence.ToArray();
+        using var first = items.First().Decode();
+        using var canvas = new Bitmap(first.Width, first.Height);
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output);
+        writer.Write("GIF89a"u8);
+        writer.Write((ushort)canvas.Width);
+        writer.Write((ushort)canvas.Height);
+        writer.Write(new byte[] { 0x70, 0, 0, 0x21, 0xff, 11 });
+        writer.Write("NETSCAPE2.0"u8);
+        writer.Write(new byte[] { 3, 1, 0, 0, 0 });
+
+        for (int i = 0; i < items.Length; i++)
         {
-            using var stream = new MemoryStream(item.Bytes);
-            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-            var meta = new BitmapMetadata("gif");
-            meta.SetQuery("/grctlext/Delay", (ushort)(last == null ? 12 : Math.Clamp((item.Time - last.Value).TotalMilliseconds / 10, 1, 1000)));
-            encoder.Frames.Add(BitmapFrame.Create(frame, null, meta, null));
-            last = item.Time;
+            using var image = items[i].Decode();
+            double f = Math.Min(canvas.Width / (double)image.Width, canvas.Height / (double)image.Height);
+            int w = Math.Max(1, (int)(image.Width * f)), h = Math.Max(1, (int)(image.Height * f));
+            using (var graphics = Graphics.FromImage(canvas))
+            {
+                graphics.Clear(Color.Black);
+                graphics.DrawImage(image, (canvas.Width - w) / 2, (canvas.Height - h) / 2, w, h);
+            }
+            // Let GDI+ quantize and LZW-encode each frame, retaining its palette locally.
+            using var encoded = new MemoryStream();
+            canvas.Save(encoded, ImageFormat.Gif);
+            var bytes = encoded.ToArray();
+            int flags = bytes[10];
+            int paletteSize = 3 << (1 + (flags & 7));
+            if ((flags & 128) == 0) throw new InvalidDataException("Palett saknas.");
+            int pos = 13 + paletteSize;
+            while (bytes[pos] == 0x21)
+            {
+                pos += 2;
+                while (bytes[pos] != 0) pos += bytes[pos] + 1;
+                pos++;
+            }
+            if (bytes[pos] != 0x2c || (bytes[pos+9] & 128) != 0 || bytes[^1] != 0x3b)
+                throw new InvalidDataException("Okänt GIF-format.");
+            double delay = i + 1 < items.Length ? (items[i+1].Time-items[i].Time).TotalMilliseconds/10 : 12;
+            writer.Write(new byte[] { 0x21, 0xf9, 4, 4 });
+            writer.Write((ushort)Math.Clamp(delay, 1, 1000));
+            writer.Write((ushort)0);
+            writer.Write(bytes, pos, 9);
+            writer.Write((byte)(128 | (flags & 7) | (bytes[pos+9] & 64)));
+            writer.Write(bytes, 13, paletteSize);
+            writer.Write(bytes, pos+10, bytes.Length-pos-11);
         }
-        using var output = File.Create(path);
-        encoder.Save(output);
+        writer.Write((byte)0x3b);
+        File.WriteAllBytes(path, output.ToArray());
     }
 }
 

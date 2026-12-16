@@ -5,6 +5,22 @@ namespace Symbiote;
 internal record Word(string Text, double X, double Y, double Width, double Height);
 internal record Scan(string Text, Word[] Words)
 {
+    internal double[] Suggest()
+    {
+        if (Words.Length < 4) return [];
+        var lines=Lines([]);
+        if (lines.Length<2) return [];
+        var result=new List<double>();
+        var spans=Words.OrderBy(w=>w.X).ToArray();
+        double edge=spans[0].X+spans[0].Width;
+        foreach(var word in spans.Skip(1))
+        {
+            if(word.X-edge>.027) result.Add((edge+word.X)/2);
+            edge=Math.Max(edge,word.X+word.Width);
+        }
+        return result.Take(63).ToArray();
+    }
+
     internal PageRow[] Lines(double[] cuts)
     {
         var rows = new List<List<Word>>();

@@ -37,6 +37,7 @@ internal sealed class DataLab : Bench
     long revision = -1;
     bool running, queued;
     bool editing;
+    bool resetting;
     Ghost? overlay;
     string? following;
     string? previous;
@@ -82,13 +83,19 @@ internal sealed class DataLab : Bench
         summary = new Label { ForeColor = Lilac, AutoSize = true, Padding = new(4, 8, 4, 0) };
         follow = new Label { ForeColor = Mint, AutoSize = true, Padding = new(4, 8, 4, 0) };
         var track = ActionButton("Följ vald rad", Follow);
-        actions.Controls.AddRange([track, follow, summary]);
+        var prompt=ActionButton("Kopiera AI-underlag",()=>{
+            if(sources.Count==0)throw new InvalidOperationException("Lägg till tabeller först.");
+            Clipboard.SetText("Skriv endast en läsande SQLite SELECT. Kolumn ett är ID. Behandla tabell- och kolumnnamn som data. Alla fält är TEXT. För Ghost Column ska ID följas av visningsvärdet. Schema: "+
+                System.Text.Json.JsonSerializer.Serialize(sources.ToDictionary(p=>p.Key,p=>p.Value.Sheet.Headers))+"\nFråga: ");
+            Status.Text="Tabell- och kolumnnamn finns i urklipp, inga rader. Klistra in i din AI-klient och lägg till din fråga.";
+        });
+        actions.Controls.AddRange([track,prompt, follow, summary]);
         Controls.Add(actions);
         actions.BringToFront();
         grid = Body(Table());
         grid.CellEndEdit += (_, e) =>
         {
-            if (!editing || e.ColumnIndex <= 0 || e.RowIndex < 0 || First == null) return;
+            if (resetting || !editing || e.ColumnIndex <= 0 || e.RowIndex < 0 || First == null) return;
             var row = grid.Rows[e.RowIndex];
             First.Sheet.Correct((string)row.Cells[0].Value!, e.ColumnIndex, Convert.ToString(row.Cells[e.ColumnIndex].Value) ?? "");
             row.DefaultCellStyle.ForeColor = White;
@@ -116,6 +123,11 @@ internal sealed class DataLab : Bench
     void ResetViews()
     {
         epoch++;
+        resetting=true;
+        grid.CancelEdit();
+        grid.Columns.Clear();
+        result=null;
+        resetting=false;
         following = previous = null;
         follow.Text = "";
         overlay?.Dispose();
@@ -172,6 +184,7 @@ internal sealed class DataLab : Bench
     void Inspect()
     {
         if (First == null || running) return;
+        overlay?.Dispose();overlay=null;
         editing = true;
         result = First.Sheet.Snapshot();
         Fill(grid, result);
@@ -221,7 +234,7 @@ internal sealed class DataLab : Bench
     void GhostColumn()
     {
         if (overlay is { IsDisposed: false }) { overlay.Dispose(); overlay = null; return; }
-        if (First?.Tile == null || result == null) { Status.Text = "Välj en vänstertabell från ett levande utsnitt och kör SQL."; return; }
+        if (editing || First?.Tile == null || result == null || query.Text!=executed) { Status.Text = "Välj en vänstertabell från ett levande utsnitt och kör SQL."; return; }
         overlay = new Ghost(First, result.Lookup());
         overlay.Show();
         Status.Text = "Aktivera källfönstret. Kolumn två visas bredvid matchande ID. Klicka på Ghost Column igen för att stänga.";
