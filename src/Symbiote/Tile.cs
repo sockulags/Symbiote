@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+using static Symbiote.Canvas;
 using static Symbiote.Design;
 
 namespace Symbiote;
@@ -29,8 +29,8 @@ internal sealed class Tile : Form
     Point? moving;
     Wire? wire;
     int S(int size) => (int)Math.Round(size * DeviceDpi / 96d);
-    int TopBar => S(36);
-    int BottomBar => S(34);
+    int TopBar => S(40);
+    int BottomBar => S(36);
     Rectangle Port => new(Width - S(94), Height - BottomBar, S(76), BottomBar);
     Rectangle Watch => new(S(8), Height - BottomBar, S(74), BottomBar);
     public Tile(Host host, Snip node, nint hwnd)
@@ -106,6 +106,7 @@ internal sealed class Tile : Form
             Capture = true;
         }
         else if (Watch.Contains(e.Location)) host.Instruct(this);
+        else if (e.Y < TopBar && e.X < S(40)) host.Center(this);
         else { moving = e.Location; Capture = true; }
     }
 
@@ -115,7 +116,7 @@ internal sealed class Tile : Form
         if (wire != null) wire.UpdateEnd(Cursor.Position);
         else if (moving is Point p && e.Button == MouseButtons.Left)
             Location = new Point(Cursor.Position.X - p.X, Cursor.Position.Y - p.Y);
-        Cursor = Port.Contains(e.Location) ? Cursors.Cross : Watch.Contains(e.Location) || e.Y < TopBar && e.X >= Width - S(40)
+        Cursor = Port.Contains(e.Location) ? Cursors.Cross : Watch.Contains(e.Location) || e.Y < TopBar && (e.X >= Width - S(40) || e.X < S(40))
             ? Cursors.Hand : Cursors.SizeAll;
         Invalidate();
     }
@@ -142,77 +143,63 @@ internal sealed class Tile : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float scale = DeviceDpi / 96f, w = Width / scale, h = Height / scale;
+        Prepare(g, scale);
         var p = PointToClient(Cursor.Position);
         var status = Node.Paused ? "Pausad" : Feed?.Status ?? Status;
         var accent = status != null || Flash > DateTimeOffset.Now ? Gold : Node.Link != null ? Lilac : Mint;
-        using var panel = new SolidBrush(Design.Panel);
-        using var border = new Pen(Flash > DateTimeOffset.Now ? Gold : Line, S(1));
-        g.FillRectangle(panel, 0, 0, Width, TopBar);
-        Eye(g, new(S(11), S(6), S(24), S(24)), accent, p, Environment.TickCount64 % 5100 < 145);
-        Design.Text(g, Node.Name, new(S(44), 0, Width - S(148), TopBar), White, 9.5f, true);
-        Design.Text(g, Recorder != null ? (Shared ? "REC+" : "REC") : Broadcast ? "UT" : Shared ? "MCP" : Node.Demo != 0 ? "DEMO" : status == null ? "LIVE" : "VILA",
-            new(Width - S(96), 0, S(52), TopBar), accent, 8, true, TextFormatFlags.Right);
-        Design.Text(g, "•••", new(Width - S(32), 0, S(30), TopBar), White, 10, true);
-
-        var box = new Rectangle(1, TopBar, Width - 2, Height - TopBar - BottomBar);
-        if (status != null) Design.Text(g, status, box, Gold, 11, false, TextFormatFlags.HorizontalCenter);
+        Plate(g, new(.5f, .5f, w - 1, h - 1), Design.Panel, 10, Flash > DateTimeOffset.Now ? Gold : Line);
+        Brand(g, 13, 9, 23);
+        Write(g, Node.Name, new(43, 0, w - 153, 40), White, 13.5f, true);
+        var label = Recorder != null ? (Shared ? "REC+" : "REC") : Broadcast ? "UT" : Shared ? "MCP" : Node.Demo != 0 ? "DEMO" : status == null ? "LIVE" : "VILA";
+        Plate(g, new(w - 97, 10, 52, 21), Fade(accent, 25), 7);
+        Write(g, label, new(w - 97, 10, 52, 21), accent, 10.5f, true, StringAlignment.Center);
+        Glyph(g, "more", w - 32, 10, 20, Muted);
+        RectangleF box = new(2, 40, w - 4, h - 77);
+        if (status != null) Write(g, status, box, Gold, 15, true, StringAlignment.Center);
         else if (Node.View == ViewMode.Image && Picture is Bitmap b)
         {
-            var scale = Math.Min((double)box.Width / b.Width, (double)box.Height / b.Height);
-            int w = (int)(b.Width * scale), h = (int)(b.Height * scale);
-            g.DrawImage(b, (Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
+            float factor = Math.Min(box.Width / b.Width, box.Height / b.Height);
+            float bw = b.Width * factor, bh = b.Height * factor;
+            g.DrawImage(b, (w - bw) / 2, box.Y + (box.Height - bh) / 2, bw, bh);
         }
-        else DrawData(g, Rectangle.Inflate(box, -S(14), -S(5)), accent);
-
-        using var line = new Pen(Line);
-        g.DrawLine(line, 0, Height - BottomBar, Width, Height - BottomBar);
-        Design.Text(g, Node.Rule == null ? "＋ Regel" : "● Larm", Watch, Watch.Contains(p) ? White : accent, 9, true);
+        else
+        {
+            bool chart = Node.View == ViewMode.Chart;
+            bool gauge = Node.View == ViewMode.Gauge;
+            var sample = State.Current;
+            var text = sample?.Number?.ToString("N2") ?? sample?.Text;
+            float tall = chart ? Math.Min(48, box.Height * .45f) : box.Height - (gauge ? 22 : 0);
+            Reading? hover = null;
+            if (chart)
+            {
+                var history = Plot.Values(this);
+                var area = new RectangleF(19, box.Top + tall + 5, w - 38, box.Height - tall - 16);
+                hover = Plot.Draw(g, history, area, accent, new(p.X / scale, p.Y / scale));
+                if (history.Length < 2) Write(g, Node.Track ? "Väntar på mätvärden" : "Historik av", area, Muted, 12.5f);
+            }
+            if (hover != null)
+            {
+                text = hover.Number?.ToString("N2");
+                Write(g, hover.Time.ToString("HH:mm:ss"), new(w - 95, 40, 78, tall), accent, 13, true, StringAlignment.Far);
+            }
+            Write(g, string.IsNullOrEmpty(text) ? "—" : text, new(17, 40, w - (hover == null ? 34 : 120), tall), White, Math.Clamp(tall * .70f, 15, 37), true);
+            if (gauge && sample?.Number is double percent)
+            {
+                Plate(g, new(18, box.Bottom - 23, w - 36, 9), Line, 5);
+                Plate(g, new(18, box.Bottom - 23, (w - 36) * (float)Math.Clamp(percent / 100, 0, 1), 9), accent, 5);
+            }
+        }
+        LineAt(g, Line, 1, h - 36, w - 1, h - 36);
+        var action = Watch.Contains(p) ? White : accent;
+        Glyph(g, "rule", 12, h - 26, 15, action);
+        Write(g, Node.Rule == null ? "Regel" : "Larm", new(33, h - 36, 48, 36), action, 12.5f, true);
         var info = Feed?.Warning ?? Node.Rule?.Summary ?? (Node.View == ViewMode.Image ? State.Current?.Text : host.Describe(Node)) ?? "";
-        Design.Text(g, info, new(Watch.Right, Watch.Top, Port.Left - Watch.Right, BottomBar), Muted, 8.5f);
-        Design.Text(g, "Koppla  ◉", Port, Port.Contains(p) ? White : Lilac, 9, true, TextFormatFlags.Right);
-        g.DrawLine(line, Width - S(10), Height - 4, Width - 4, Height - S(10));
-        g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-    }
-
-    void DrawData(Graphics g, Rectangle r, Color accent)
-    {
-        var sample = State.Current;
-        bool chart = Node.View == ViewMode.Chart, gauge = Node.View == ViewMode.Gauge;
-        var label = sample?.Number?.ToString("N2") ?? sample?.Text;
-        int labelHeight = chart ? Math.Min(S(44), r.Height / 2) : r.Height - (gauge ? S(14) : 0);
-        Design.Text(g, string.IsNullOrEmpty(label) ? "—" : label,
-            new(r.X, r.Y, r.Width, labelHeight), White, Math.Clamp(labelHeight * .45f * 96 / DeviceDpi, 10, 28), true);
-        if (gauge && sample?.Number is double percent)
-        {
-            using var brush = new SolidBrush(accent);
-            using var bg = new SolidBrush(Line);
-            g.FillRectangle(bg, r.X, r.Bottom - S(9), r.Width, S(7));
-            g.FillRectangle(brush, r.X, r.Bottom - S(9), (int)(Math.Clamp(percent, 0, 100) * r.Width / 100), S(7));
-        }
-        if (!chart) return;
-        var data = State.History.Where(x => x.Number.HasValue).TakeLast(180).ToArray();
-        if (data.Length < 2)
-        {
-            Design.Text(g, Node.Track ? "Väntar på mätvärden" : "Historik av", new(r.X, r.Y + labelHeight, r.Width, r.Height - labelHeight), Muted);
-            return;
-        }
-        int height = r.Height - labelHeight - S(7);
-        double min = data.Min(n => n.Number!.Value), max = data.Max(n => n.Number!.Value);
-        var points = data.Select((n, i) => new PointF(r.Left + r.Width * i / (data.Length - 1f),
-            r.Bottom - S(4) - height * (max == min ? .5f : (float)((n.Number!.Value - min) / (max - min))))).ToArray();
-        using var stroke = new Pen(accent, S(2));
-        using var fill = new LinearGradientBrush(r, Color.FromArgb(68, accent), Color.Transparent, 90f);
-        g.FillPolygon(fill, [.. points, new PointF(r.Right, r.Bottom), new PointF(r.Left, r.Bottom)]);
-        g.DrawLines(stroke, points);
-        var mouse = PointToClient(Cursor.Position);
-        if (r.Contains(mouse) && mouse.Y > r.Y + labelHeight)
-        {
-            int i = Math.Clamp((int)Math.Round((mouse.X - r.X) * (data.Length - 1d) / r.Width), 0, data.Length - 1);
-            g.DrawLine(stroke, points[i].X, r.Y + labelHeight, points[i].X, r.Bottom);
-            Design.Text(g, $"{data[i].Time:HH:mm:ss}   {data[i].Number:N2}", new(r.X, r.Y, r.Width, labelHeight),
-                accent, 9, false, TextFormatFlags.Right);
-        }
+        Write(g, info, new(82, h - 36, w - 177, 36), Muted, 11.5f);
+        var port = Port.Contains(p) ? White : Lilac;
+        Write(g, "Koppla", new(w - 88, h - 36, 49, 36), port, 12.5f, true, StringAlignment.Far);
+        Glyph(g, "link", w - 33, h - 26, 17, port);
+        LineAt(g, Muted, w - 10, h - 4, w - 4, h - 10);
     }
 }
 

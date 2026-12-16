@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+using static Symbiote.Canvas;
 using static Symbiote.Design;
 
 namespace Symbiote;
@@ -26,10 +26,14 @@ internal sealed partial class Creature : Form
         BackColor = Ink;
         DoubleBuffered = TopMost = true;
         ShowInTaskbar = false;
-        ClientSize = new(236, 286);
+        AutoScaleDimensions = new(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new(248, 304);
+        Cursor = Cursors.Hand;
+        AccessibleName = "Bläck. Klicka för att visa lägesrapport. Tryck Esc för att stänga.";
         StartPosition = FormStartPosition.CenterScreen;
-        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
-        MouseDown += (_, e) => { if (e.Button == MouseButtons.Right || e.Y < 32 && e.X > 199) Close(); else { moved = false; drag = e.Location; } };
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); else if (e.KeyCode == Keys.Enter) Explain(); };
+        MouseDown += (_, e) => { if (e.Button == MouseButtons.Right || e.Y < 40 * DeviceDpi / 96 && e.X > Width - 42 * DeviceDpi / 96) Close(); else { moved = false; drag = e.Location; } };
         MouseUp += (_, e) =>
         {
             bool ask = drag.HasValue && !moved && e.Button == MouseButtons.Left;
@@ -71,70 +75,21 @@ internal sealed partial class Creature : Form
         if (focus is { Weight: >= 7 }) mood = Mood.Panic;
         else if (focus != null && mood is Mood.Happy or Mood.Sleep) mood = Mood.Busy;
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float scale = DeviceDpi / 96f;
+        Prepare(g, scale);
         Color accent = mood switch { Mood.Faint => Muted, Mood.Panic => Color.FromArgb(255, 123, 111), Mood.Busy => Gold, Mood.Sleep => Lilac, _ => Mint };
         float t = Environment.TickCount64 % 600000 / 1000f;
-        using var edge = new Pen(Line);
-        g.DrawRectangle(edge, 0, 0, Width - 1, Height - 1);
-        Design.Text(g, FocusTile.Node.Name, new(13, 0, 177, 34), Muted, 9, true);
-        Design.Text(g, "×", new(207, 0, 24, 34), White, 14);
-        var status = mood switch { Mood.Panic => "LARM", Mood.Sleep => "SOVER", Mood.Busy => "JOBBAR", Mood.Faint => "SAKNAR DATA", _ => "LUGN" };
-        Design.Text(g, status, new(14, 206, 117, 30), accent, 8, true);
-        Design.Text(g, FocusTile.State.Current?.Text ?? "—", new(118, 206, 102, 30), White, 10, true, TextFormatFlags.Right);
-        using var band = new SolidBrush(Design.Panel);
-        g.FillRectangle(band, 1, 241, Width - 2, 44);
-        Design.Text(g, (focus?.Kind ?? "Bläck") + "    /    Varför?", new(14, 242, 210, 40), accent, 10, true);
-        float speed = mood switch { Mood.Busy => 5f, Mood.Panic => 13f, Mood.Sleep => .7f, _ => 2.2f };
-        float wave = MathF.Sin(t * speed);
-        float x = 118 + (mood == Mood.Busy ? 36 * wave : mood == Mood.Panic ? 6 * wave : 4 * MathF.Sin(t * 1.5f));
-        float y = mood == Mood.Faint ? 148 : mood == Mood.Sleep ? 140 + wave * 2 : 109 + wave * 7;
-        using var shadow = new SolidBrush(Color.FromArgb(100, 0, 0, 0));
-        g.FillEllipse(shadow, x - 54, 178, 108, 11);
-        using var path = new GraphicsPath();
-        path.AddEllipse(x - 100, y - 90, 200, 180);
-        using var glow = new PathGradientBrush(path) { CenterColor = Color.FromArgb(75, accent), SurroundColors = [Color.Transparent] };
-        g.FillPath(glow, path);
-        g.TranslateTransform(x, y);
-        if (mood == Mood.Faint) g.RotateTransform(76);
-        float size = (float)swell;
-        g.ScaleTransform(size * (1 - wave * .022f), size * (1 + wave * .03f) * (mood == Mood.Sleep ? .68f : 1f));
-        using var line = new Pen(accent, 2) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var dot = new SolidBrush(accent);
-        using var dark = new SolidBrush(Color.FromArgb(15, 27, 42));
-        for (int i = -3; i <= 3; i++)
-        {
-            float sway = 9 * MathF.Sin(t * speed + i * .88f);
-            using var tail = new Pen(Color.FromArgb(175, accent), 6 - Math.Abs(i) * .65f) { EndCap = LineCap.Round };
-            float end = i * 13 + sway, tip = 49 - Math.Abs(i) * 3 + 5 * MathF.Cos(t * speed + i);
-            g.DrawBezier(tail, i * 10, 8, i * 17, 23, i * 13 - sway, 46, end, tip);
-            g.FillEllipse(dot, end - 2, tip - 2, 4, 4);
-        }
-        g.DrawBezier(line, 0, -38, -2, -56, 8 + wave * 5, -52, 10 + wave * 6, -64);
-        g.FillEllipse(dot, 6 + wave * 6, -68, 8, 8);
-        using var body = new GraphicsPath();
-        body.AddBezier(-48, 3, -50, -65, 49, -65, 48, 3);
-        body.AddBezier(48, 3, 48, 39, -48, 39, -48, 3);
-        using var skin = new LinearGradientBrush(new Point(0, -46), new Point(0, 32), accent, Color.FromArgb(34, 63, 105));
-        g.FillPath(skin, body); g.DrawPath(line, body);
-        g.FillEllipse(dark, -37, -27, 74, 46);
-        using var highlight = new SolidBrush(Color.FromArgb(135, Color.White));
-        g.FillEllipse(highlight, -20, -40, 15, 4);
-        foreach (int sign in new[] { -1, 1 })
-        {
-            int eye = 15 * sign;
-            if (mood == Mood.Faint)
-            {
-                g.DrawLine(line, eye - 4, -10, eye + 4, -2); g.DrawLine(line, eye - 4, -2, eye + 4, -10);
-            }
-            else if (mood == Mood.Sleep || t % 4 < .12f) g.DrawArc(line, eye - 6, -10, 12, 8, 10, 160);
-            else
-            {
-                int h = mood == Mood.Panic ? 19 : 13;
-                g.FillEllipse(dot, eye - 4, -6 - h / 2, 8, h);
-                g.FillEllipse(Brushes.White, eye - 2, -10, 3, 3);
-            }
-        }
-        if (mood == Mood.Panic) g.DrawEllipse(line, -3, 4, 6, 7);
-        else if (mood != Mood.Faint) g.DrawArc(line, -5, 2, 10, 7, 5, 170);
+        Plate(g, new(.5f, .5f, 247, 303), Color.FromArgb(16, 25, 38), 12, Fade(accent, 95));
+        Artwork.SkyField(g, 248, 237, accent);
+        Write(g, FocusTile.Node.Name, new(17, 4, 185, 34), White, 14, true);
+        Glyph(g, "close", 214, 13, 16, Muted);
+        Artwork.Jelly(g, 124, 122, 1.05f, t, mood, (float)swell);
+        var status = mood switch { Mood.Panic => "Larm", Mood.Sleep => "Sover", Mood.Busy => "Jobbar", Mood.Faint => "Saknar data", _ => "Lugn" };
+        Dot(g, 21, 230, 4, accent);
+        Write(g, status, new(32, 212, 90, 36), accent, 13, true);
+        Write(g, FocusTile.State.Current?.Text ?? "—", new(116, 212, 112, 36), White, 17, true, StringAlignment.Far);
+        Plate(g, new(14, 255, 220, 35), Fade(accent, 22), 8, Fade(accent, 64));
+        Write(g, focus == null ? "Fråga Bläck" : focus.Kind + "   ·   Varför?", new(22, 255, 188, 35), accent, 13.5f, true);
+        Glyph(g, "right", 202, 263, 18, accent);
     }
 }

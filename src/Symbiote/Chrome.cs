@@ -114,6 +114,24 @@ internal class Shell : Form
     }
 }
 
+// Draw the hint on classic Windows themes too. Keep editing and IME native.
+internal sealed class PromptBox : TextBox
+{
+    internal string Hint = "";
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg is not (0xf or 0x318 or 0x317) || IsDisposed || !IsHandleCreated ||
+            Hint.Length == 0 || TextLength != 0 || Focused) return;
+        using var g = m.Msg != 0xf && m.WParam != 0 ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle);
+        float s = DeviceDpi / 96f;
+        Prepare(g, s);
+        Write(g, Hint, new(0, 0, Width / s, Height / s), Quiet, 13.5f, false, StringAlignment.Near, Multiline);
+    }
+}
+
 internal sealed class InputFrame : System.Windows.Forms.Panel
 {
     internal readonly TextBox Edit;
@@ -123,10 +141,10 @@ internal sealed class InputFrame : System.Windows.Forms.Panel
     {
         this.icon = icon; this.hint = hint;
         DoubleBuffered = ResizeRedraw = true;
-        Edit = new TextBox { Text = text, BorderStyle = BorderStyle.None, BackColor = Ink, ForeColor = White, Font = new Font("Segoe UI", 10) };
+        Edit = new PromptBox { Hint = icon == "search" ? "Sök verktyg" : "", Text = text, BorderStyle = BorderStyle.None, BackColor = Ink, ForeColor = White, Font = new Font("Segoe UI", 10) };
         Controls.Add(Edit);
-        Edit.GotFocus += (_, _) => Invalidate();
-        Edit.LostFocus += (_, _) => Invalidate();
+        Edit.GotFocus += (_, _) => { Edit.Invalidate(); Invalidate(); };
+        Edit.LostFocus += (_, _) => { Edit.Invalidate(); Invalidate(); };
         Edit.TextChanged += (_, _) => { if (hint.Length > 0) Invalidate(); };
         MouseDown += (_, _) => Edit.Focus();
         Cursor = Cursors.IBeam;
@@ -184,7 +202,8 @@ internal sealed class Choice : ComboBox
         using var g = m.Msg != 0xf && m.WParam != 0 ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle);
         float s = DeviceDpi / 96f, w = Width / s, h = Height / s;
         Prepare(g, s);
-        Plate(g, new(0, 0, w, h), Parent?.BackColor ?? Ink, 0);
+        using var background = new SolidBrush(Parent?.BackColor ?? Ink);
+        g.FillRectangle(background, -1, -1, w + 2, h + 2);
         Plate(g, new(.5f, .5f, w - 1, h - 1), Ink, 7, Focused ? Mint : Line);
         Write(g, Text, new(10, 0, w - 36, h), Enabled ? White : Quiet, 13.5f);
         Glyph(g, "chevron", w - 24, (h - 16) / 2, 16, Muted);

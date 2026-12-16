@@ -46,7 +46,6 @@ internal sealed partial class Host
     }
     internal string FavoritesFile => file + ".favorites";
     internal bool ShortcutActive => keys.Active;
-    internal void StartDemo() => Demo();
     internal void CaptureFromStudio() => Select();
     internal void SetPaused(Tile t)
     {
@@ -85,7 +84,9 @@ internal sealed partial class Workbench : Shell
     bool ready;
     readonly List<Control> library = [];
     readonly List<Action<int, int>> position = [];
-    int LogicalWidth => Math.Max(490, Units(page.Width) - 74);
+    int LogicalWidth => Math.Max(490, Units(page.Width) - (section == 0 && Query == "" && Units(page.Height) >= 638 && Units(page.Width) >= 736 ? 56 : 74));
+    bool Compact => Units(side.Height) < 566;
+    bool Welcome => Current == null && section == 0 && Query.Length == 0;
 
     internal Workbench(Host host) : base(true, true)
     {
@@ -99,7 +100,7 @@ internal sealed partial class Workbench : Shell
         side.Controls.Add(sources);
         TitleStrip.Controls.Add(search);
         search.Edit.AccessibleName = "Sök verktyg";
-        search.Edit.PlaceholderText = "Sök verktyg";
+        page.AutoScrollMargin = new(0, 12);
         search.Edit.TextChanged += (_, _) => { group = 0; Compose(); };
         search.Edit.KeyDown += (_, e) =>
         {
@@ -144,12 +145,13 @@ internal sealed partial class Workbench : Shell
         {
             var g = e.Graphics; Prepare(g, DeviceDpi / 96f); int w = Units(side.Width), h = Units(side.Height);
             LineAt(g, Line, w - 1, 0, w - 1, h);
-            LineAt(g, Line, 23, 171, w - 23, 171);
-            Write(g, "MINA UTSNITT", new(27, 182, w - 70, 32), Quiet, 11.5f, true);
-            Write(g, available.Length.ToString(), new(w - 57, 182, 30, 32), Quiet, 12, false, StringAlignment.Far);
-            if (available.Length == 0 && h >= 500)
-                Write(g, "Dina utsnitt visas här när du har skapat dem.", new(27, 228, w - 54, 70), Muted, 13, false, StringAlignment.Near, true);
-            Write(g, "ANSLUTNINGAR", new(27, h - 190, w - 40, 32), Quiet, 11.5f, true);
+            int divider = Compact ? 131 : 171;
+            LineAt(g, Line, 23, divider, w - 23, divider);
+            Write(g, "MINA UTSNITT", new(27, divider + 9, w - 70, 32), Quiet, 11.5f, true);
+            Write(g, available.Length.ToString(), new(w - 57, divider + 9, 30, 32), Quiet, 12, false, StringAlignment.Far);
+            if (available.Length == 0 && h >= 424)
+                Write(g, "Dina utsnitt visas här när du har skapat dem.", new(27, divider + 54, w - 54, 70), Muted, 13, false, StringAlignment.Near, true);
+            if (!Compact) Write(g, "ANSLUTNINGAR", new(27, h - 190, w - 40, 32), Quiet, 11.5f, true);
             LineAt(g, Line, 23, h - 70, w - 23, h - 70);
         };
         pulse.Tick += (_, _) =>
@@ -160,7 +162,7 @@ internal sealed partial class Workbench : Shell
             api.Invalidate(); hive.Invalidate();
             foreach (Control c in page.Controls) if (c is MonitorPanel || c.Tag is "pulse") c.Invalidate();
         };
-        Shown += (_, _) => { Arrange(); pulse.Start(); };
+        Shown += (_, _) => { Arrange(); navigation[0].Focus(); pulse.Start(); };
         Disposed += (_, _) => { pulse.Dispose(); hints.Dispose(); };
         Resize += (_, _) => Arrange();
         DpiChanged += (_, _) => BeginInvoke(Arrange);
@@ -171,6 +173,18 @@ internal sealed partial class Workbench : Shell
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == (Keys.Control | Keys.K)) { search.Edit.Focus(); search.Edit.SelectAll(); return true; }
+        if (keyData is Keys.PageDown or Keys.PageUp or (Keys.Control | Keys.Home) or (Keys.Control | Keys.End))
+        {
+            int y = keyData switch
+            {
+                Keys.PageDown => -page.AutoScrollPosition.Y + page.ClientSize.Height,
+                Keys.PageUp => -page.AutoScrollPosition.Y - page.ClientSize.Height,
+                Keys.Control | Keys.End => page.DisplayRectangle.Height,
+                _ => 0
+            };
+            page.AutoScrollPosition = new(0, Math.Max(0, y));
+            return true;
+        }
         if (keyData == Keys.F1) { HelpWindow(); return true; }
         if (keyData == Keys.Escape)
         {
@@ -195,14 +209,13 @@ internal sealed partial class Workbench : Shell
         form.Caption("Koppla ihop två rutor", 28, Mint);
         form.Caption("Välj en ruta i sidomenyn och tryck Koppla. Du kan också dra från Koppla på skrivbordet till en annan ruta.", 62);
         form.Caption((host.ShortcutActive ? "Win + Skift + X      Nytt utsnitt" : "Dubbelklicka på ögat i systemfältet för ett nytt utsnitt.") +
-            "\nCtrl + Win + Skift + F      Frys skärmen\nCtrl + K      Sök verktyg\nEsc      Gå tillbaka eller stäng", 108, White);
+            "\nCtrl + Win + Skift + F      Frys skärmen\nCtrl + K      Sök verktyg och öppna med Enter\nCtrl + D      Växla favorit på ett verktyg\nEsc      Gå tillbaka eller stäng", 126, White);
         form.Button("Prova med demodata", Demo, true);
         form.ShowDialog(this);
     }
     void Demo()
     {
-        host.StartDemo();
-        RefreshList(host.All[^2]);
+        RefreshList(host.StartDemo());
         Home(); Activate();
     }
     PaintedButton Service(bool network, string name, string icon) =>
@@ -220,14 +233,15 @@ internal sealed partial class Workbench : Shell
         if (!ready || WindowState == FormWindowState.Minimized) return;
         int w = Units(TitleStrip.Width), h = Units(ClientSize.Height - TitleStrip.Bottom - Padding.Bottom), sw = sidebar;
         if (w < 700 || h < 320) return;
+        add.Visible = demo.Visible = !Welcome;
         Set(search, sw + 28, 14, Math.Min(365, w - sw - 443), 38);
         Set(add, w - 287, 14, 140, 38);
         Set(demo, w - 392, 14, 94, 38);
         side.SetBounds(Padding.Left, TitleStrip.Bottom, Px(sw), Px(h));
         page.SetBounds(side.Right, TitleStrip.Bottom, ClientSize.Width - Padding.Right - side.Right, Px(h));
-        for (int i = 0; i < 3; i++) Set(navigation[i], 14, 18 + 46 * i, sw - 29, 42);
-        Set(sources, 10, 218, sw - 20, Math.Max(34, h - 414));
-        Set(api, 14, h - 158, sw - 29, 38); Set(hive, 14, h - 117, sw - 29, 38); Set(guide, 14, h - 58, sw - 29, 46);
+        for (int i = 0; i < 3; i++) Set(navigation[i], 14, Compact ? 6 + 39 * i : 18 + 46 * i, sw - 29, Compact ? 37 : 42);
+        Set(sources, 10, Compact ? 172 : 218, sw - 20, Math.Max(34, h - (Compact ? 318 : 414)));
+        Set(api, 14, h - 146, sw - 29, 36); Set(hive, 14, h - 110, sw - 29, 36); Set(guide, 14, h - 58, sw - 29, 46);
         side.Invalidate();
         PositionSources(); Flow();
     }
@@ -235,11 +249,13 @@ internal sealed partial class Workbench : Shell
     void PositionSources()
     {
         int i = 0;
+        sources.Visible = sources.Controls.Count != 0;
+        int rowHeight = Compact ? 39 : 49;
         sources.SuspendLayout();
         foreach (Control item in sources.Controls)
         {
-            int y = Px(i++ * 49) + sources.AutoScrollPosition.Y;
-            item.SetBounds(Px(4), y, Px(sidebar - (sources.Controls.Count * 49 > Units(sources.Height) ? 47 : 29)), Px(45));
+            int y = Px(i++ * rowHeight) + sources.AutoScrollPosition.Y;
+            item.SetBounds(Px(4), y, Px(sidebar - (sources.Controls.Count * rowHeight > Units(sources.Height) ? 47 : 29)), Px(rowHeight - 3));
         }
         sources.ResumeLayout();
     }
@@ -267,6 +283,7 @@ internal sealed partial class Workbench : Shell
                     Write(g, t.Node.Paused ? "Paus" : current?.Number?.ToString("G4") ?? "—", new(w - 65, 0, 53, h), color, 12.5f, true, StringAlignment.Far);
                 });
                 row.MouseDown += (_, e) => { if (e.Button == MouseButtons.Right && !t.IsDisposed) host.MenuFor(t); };
+                hints.SetToolTip(row, t.Node.Name);
                 sources.Controls.Add(row);
             }
             sources.ResumeLayout(); PositionSources(); side.Invalidate();
@@ -299,6 +316,16 @@ internal sealed partial class Workbench : Shell
             c.SetBounds(Px(28 + r.X) + page.AutoScrollPosition.X, Px(r.Y) + page.AutoScrollPosition.Y, Px(r.Width), Px(r.Height));
         });
     }
+    // Anchor children to their own card, including when the page is scrolled.
+    void Inside(Control card, PaintedButton button, Func<int, int, Rectangle> bounds)
+    {
+        card.Controls.Add(button);
+        position.Add((_, _) =>
+        {
+            var r = bounds(Units(card.Width), Units(card.Height));
+            Set(button, r.X, r.Y, r.Width, r.Height);
+        });
+    }
     void Flow()
     {
         page.SuspendLayout();
@@ -312,7 +339,7 @@ internal sealed partial class Workbench : Shell
         position.Clear(); library.Clear();
         while (page.Controls.Count > 0) page.Controls[0].Dispose();
         if (section == 0 && Query == "") Overview(); else Library();
-        Flow();
+        Arrange();
         page.ResumeLayout();
         foreach (var nav in navigation) nav.Invalidate();
     }

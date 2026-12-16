@@ -6,7 +6,7 @@ dotnet run --project tests -c Release --no-build
 if ($LASTEXITCODE) { throw 'Test failure' }
 dotnet publish src/Symbiote -r win-x64 -c Release --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o out/portable
 if ($LASTEXITCODE) { throw 'Publish failed' }
-(Get-Content README.md -Raw -Encoding UTF8).Replace('docs/preview.png', 'demo.png').Replace('docs/studio.png','studio.png').Replace('docs/pet.png','pet.png').Replace('docs/evolution.png','evolution.png').Replace('docs/ghost.png','ghost.png') | Set-Content out/portable/README.md -Encoding UTF8
+(Get-Content README.md -Raw -Encoding UTF8).Replace('docs/preview.png', 'demo.png').Replace('docs/', '') | Set-Content out/portable/README.md -Encoding UTF8
 $app = Join-Path $PWD 'out/portable/Symbiote.exe'
 $check = Start-Process $app -ArgumentList '--smoke' -PassThru
 if (-not $check.WaitForExit(100000)) { $check.Kill(); throw 'UI timeout' }

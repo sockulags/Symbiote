@@ -13,6 +13,14 @@ internal sealed partial class Host
             if (!passed) throw new Exception(name + " failed");
             File.AppendAllText(log, name + " OK\n");
         }
+        static IEnumerable<Control> Descendants(Control form)
+        {
+            foreach (Control child in form.Controls)
+            {
+                yield return child;
+                foreach (var c in Descendants(child)) yield return c;
+            }
+        }
         void Snapshot(Form form, string name)
         {
             using var picture = new Bitmap(form.Width, form.Height);
@@ -29,7 +37,9 @@ internal sealed partial class Host
             Snapshot(bench, "studio.png");
             bench.Navigate(1);
             Tested(bench.VisibleTools == 13, "Tool library");
-            bench.Favorite("Ghost Windows");
+            var star = Descendants(bench).OfType<Button>().Single(b => b.AccessibleName == "Växla favorit för Ghost Windows");
+            star.PerformClick();
+            Tested(star.Visible && star.Parent!.ClientRectangle.Contains(star.Bounds), "Favorite button inside tool card");
             Snapshot(bench, "library.png");
             bench.SearchFor("evoluTion");
             Tested(bench.VisibleTools == 1, "Swedish tool search");
@@ -40,6 +50,8 @@ internal sealed partial class Host
             bench.Size = new(850, 560);
             bench.Home();
             await Task.Delay(100);
+            var monitor = Descendants(bench).OfType<MonitorPanel>().Single();
+            Tested(monitor.Controls.Count == 4 && monitor.Controls.Cast<Control>().All(b => b.Visible && monitor.ClientRectangle.Contains(b.Bounds)), "Compact monitor actions");
             Snapshot(bench, "compact.png");
             bench.Close();
         }
@@ -95,6 +107,13 @@ internal sealed partial class Host
             council.Show();
             Tested(council.Prompt().Contains("S1") && !council.Prompt().Contains(a.Node.Name), "Council sensor aliases");
             Snapshot(council, "council.png");
+            Button Tab(string name) => Descendants(council).OfType<Button>().Single(b => b.AccessibleName == name);
+            var answer = Descendants(council).OfType<TextBox>().Single(b => b.AccessibleName == "Svar");
+            answer.Text = "Prov från Codex";
+            Tab("Antigravity").PerformClick();
+            Tested(answer.TextLength == 0 && !Tab("Kör med klient…").Enabled, "Council manual client tab");
+            Tab("Codex").PerformClick();
+            Tested(answer.Text == "Prov från Codex" && Tab("Jämför svar").Enabled, "Council answer retained across tabs");
             council.Close();
         }
         var codex = LocalClient.Configure(0, "codex.exe", dir);

@@ -112,9 +112,13 @@ internal sealed class MonitorPanel : Control
         {
             var hover = Plot.Draw(g, data, new(64, 121, w - 94, bottom - 161), accent, mouse, true);
             var point = hover ?? r;
-            Write(g, point.Number?.ToString("N2"), new(22, 46, w - 200, 58), White, 37, true);
-            Write(g, hover == null ? "Senast uppdaterad" : "Historiskt värde", new(w - 191, 54, 164, 22), Muted, 12.5f, false, StringAlignment.Far);
-            Write(g, point.Time.ToString("HH:mm:ss"), new(w - 185, 75, 158, 22), hover == null ? White : accent, 14, true, StringAlignment.Far);
+            string value = point.Number?.ToString("N2") ?? "—";
+            if (value.Length > 10) value = point.Number?.ToString("G5") ?? "—";
+            float labelWidth = w < 420 ? 137 : 175;
+            float size = Math.Clamp((w - labelWidth - 34) / (.59f * value.Length), 16, 37);
+            Write(g, value, new(22, 46, w - labelWidth - 25, 58), White, size, true);
+            Write(g, hover == null ? "Senast uppdaterad" : "Historiskt värde", new(w - labelWidth, 54, labelWidth - 23, 22), Muted, 12.5f, false, StringAlignment.Far);
+            Write(g, point.Time.ToString("HH:mm:ss"), new(w - labelWidth, 75, labelWidth - 23, 22), hover == null ? White : accent, 14, true, StringAlignment.Far);
         }
         LineAt(g, Line, 1, bottom, w - 1, bottom);
     }

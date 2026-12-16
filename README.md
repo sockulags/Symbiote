@@ -2,27 +2,29 @@
 
 [![Windows](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml/badge.svg)](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml)
 
-Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Version 1.1.0 för Windows x64.
+Klipp ut en levande del av ett programfönster. Läs av text eller färg, dra en kabel till en annan ruta och visa resultatet som en graf. Svenskt gränssnitt, lokala regler och valfri MCP-koppling. Version 1.2.0 för Windows x64.
 
-![Windows-demon med simulerade värden, mätare och en beräknad differens](docs/preview.png)
+![Översikten med en beräknad differens, Bläck och utvalda verktyg](docs/studio.png)
 
 ## Kom igång
 
 1. Hämta **Symbiote-win-x64** från en godkänd [Windows-körning](https://github.com/sockulags/Symbiote/actions/workflows/windows.yml). Packa upp och starta Symbiote.exe på Windows 10 version 2004 eller senare, helst Windows 11. .NET följer med. Bygget är osignerat.
-2. Välj **Prova med två simulerade mätvärden**. Dra från **Koppla** på A till B och välj differens. Den nya grafen visar A − B. Klicka på **Regel**, skriv "över 35" och bekräfta. Håll musen över grafen för att läsa av historiken.
-3. Tryck **Win + Skift + X** eller dubbelklicka på ögat i systemfältet. Dra över exempelvis siffrorna i Kalkylatorn. Esc avbryter. Markeringens mitt väljer ett fönster, kanterna klipps till fönstret.
-4. Flytta med musen, skala med hjul eller nedre högra hörnet. Högerklicka för att välja vy, genomskinlighet, fästa överst, pausa, kopiera, byta källa, stänga av OCR eller exportera CSV. Ctrl+C kopierar avläst text eller bilden när text saknas.
+2. På en tom arbetsyta öppnas [Studion](docs/welcome.png). Välj **Prova demo** för att skapa två simulerade mätvärden. Välj **Koppla → Differens → Skapa levande graf**. Du får en tredje ruta med A − B. För pekaren över grafen för att läsa av tid och värde. Klicka på **Regel**, skriv ”över 35” och bekräfta.
+3. För en riktig källa väljer du **Välj område** på startsidan eller **Nytt utsnitt** i verktygsfältet. **Win + Skift + X** och dubbelklick på ögat i systemfältet fungerar också. Dra över exempelvis siffrorna i Kalkylatorn. Esc avbryter. Markeringens mitt väljer ett fönster, kanterna klipps till fönstret.
+4. Flytta en ruta med musen och skala med hjul eller nedre högra hörnet. Högerklicka för att välja vy, genomskinlighet, fästa överst, pausa, kopiera, byta källa, stänga av OCR eller exportera CSV. Ctrl+C kopierar avläst text eller bilden när text saknas.
 5. Klickgenomsläpp återställs från systemfältet. Där kan du också starta demon igen, hitta försvunna rutor och avsluta. Ta bort beräknade rutor före deras källor.
 
-## Studion i 1.1
+![Demon med två fristående mätare och en beräknad differens](docs/preview.png)
 
-![Studion i en Windows-körning](docs/studio.png)
+## Studion i 1.2
 
-Öppna **Studion** från välkomstfönstret, ögat i systemfältet eller en rutas högerklicksmeny. Listan överst väljer källa. De tidigare verktygen finns kvar under **Verktyg** när du högerklickar på en ruta.
+Öppna **Studion** med ögat uppe till vänster på en ruta eller från menyn i systemfältet. Välj källa under **Mina utsnitt**. Översikten visar bilden, avläsningen eller den senaste historiken. **Visa ruta** tar fram originalet på skrivbordet. Fästa rutor lämnar tillfälligt plats när Studion eller en verktygsdialog har fokus.
 
-**Prova på en minut.** Klicka på Demo och dra från Koppla på A till B. Välj differens. Öppna Studion från resultatrutan och välj What If. Ändra A med reglaget och prova ett mål på 50. Jämför med grafen på skrivbordet som fortsätter visa verkliga mätningar. Välj sedan A och öppna Bläck med gränsen 80.
+- **Ctrl + K** söker i alla 13 verktyg. Prova att skriva `what if` med differensen vald. Tryck **Enter** för att öppna första träffen. Testa ett annat värde för A och jämför med grafen, som fortsätter följa mätningarna.
+- I [Alla verktyg](docs/library.png) kan du filtrera på arbetsyta, analys eller anslutningar. Klicka på stjärnan eller tryck **Ctrl + D** med fokus på ett verktyg. Favoriter sparas som verktygsnamn bredvid arbetsytan i en fil som slutar på `.favorites`.
+- **F1** visar hjälp. **Esc** tömmer sökningen, går tillbaka till översikten eller stänger Studion. Rutor och övervakning fortsätter när du stänger Studion.
 
-## Nytt i 1.1
+## Utvalda verktyg
 
 **Börja i Studion → Evolution Engine → Prova demo.** Tre simulerade rutor visar inkommande jobb, bearbetade jobb och kötryck. Sökningen försöker hitta ett värde som visar om kötrycket går över 20 om sex sekunder. Jämför formeln med vad du själv hade räknat ut. Använd **Ta till rådet** för att granska rapporten eller **Granska larm** för att prova regeln på en ny ruta.
 
@@ -39,10 +41,12 @@ Namnet, ordningen, kolumnvalet och rutornas ID sparas lokalt i klartext bredvid 
 
 ### The Council
 
+![Rådets tre roller, underlag och förhandsvisning i Windows](docs/council.png)
+
 Välj ett utsnitt och öppna **The Council**, skriv en fråga och kontrollera underlaget. **Välj underlag** tar en ögonblicksbild av upp till åtta rutor, högst 60 avläsningar och sex larmtider per ruta. Standardläget använder S1, S2 osv. Namn och avläst text kräver ett eget val. Rapporter som kommer från Bläck eller Evolution kan redan innehålla namn. Läs och redigera alltid underlaget, även om det bara består av tal. Förhandsvisningen visar hela uppdraget för vald roll.
 
 - Codex utreder en möjlig orsak, Claude Code letar motbevis och Antigravity föreslår ett experiment.
-- **Kopiera uppdrag** fungerar med alla tre. Klistra in i klienten och kopiera svaret tillbaka till höger. När första svaret fyllts i låses frågan och underlaget för att hålla fallen jämförbara. Växla roll för nästa svar.
+- **Kopiera uppdrag** fungerar med alla tre. Klistra in i klienten och kopiera svaret tillbaka till höger. När första svaret fyllts i låses frågan och underlaget för att hålla fallen jämförbara. Växla flik för nästa svar. Varje flik visar om ett svar finns.
 - **Kör med klient** finns för moderna, redan inloggade installationer av codex.exe och claude.exe. Välj en betrodd exe och bekräfta varje överföring. Klienterna startas i en tom tillfällig mapp med uppdraget via standardindata. Codex körs med skrivskydd och Claude med tom verktygslista. Tre minuters tidsgräns. Vid inkompatibla flaggor eller installation via kommandoskript använder du kopiering. Antigravity använder manuell överföring.
 - **Jämför svar** grupperar svaren lokalt efter de kategorier modellerna själva angivit och visar hypoteser, motbevis och experiment sida vid sida i text. Kontrollera originalsvaret vid avvikande format. Två svar i samma kategori kan beskriva olika orsaker.
 
@@ -201,7 +205,7 @@ Regler använder ett begränsat lokalt språk. Kontrollera alltid den tolkade re
 | Ökar 15 % inom 5 minuter | Mer än 15 % upp från någon tidigare mätning inom tidsfönstret. Även "minskar" och 1–60 minuter stöds. |
 | Visa graf | Ändra vy. Även "visa mätare" eller "visa värde". |
 
-Larm använder Windows-aviseringar med valfritt ljud och valfri kopiering till urklipp. Windows fokusläge kan dölja aviseringar. Upp till en timmes avläsningar i RAM, max 4 000 per ruta. Grafen visar de senaste 180 numeriska mätningarna med jämna avstånd. CSV innehåller tidsstämpel, tal och mittfärg. Historik kan stängas av, vilket rensar avläsningar och tar bort tidsregler.
+Larm använder Windows-aviseringar med valfritt ljud och valfri kopiering till urklipp. Windows fokusläge kan dölja aviseringar. Upp till en timmes avläsningar i RAM, max 4 000 per ruta. Grafen visar upp till 180 numeriska mätningar med deras faktiska tidsavstånd. Vid mer än fyra sekunder mellan mätningarna lämnas en lucka. CSV innehåller tidsstämpel, tal och mittfärg. Historik kan stängas av, vilket rensar avläsningar och tar bort tidsregler.
 
 ### Connect
 

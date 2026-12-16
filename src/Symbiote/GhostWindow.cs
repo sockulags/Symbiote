@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+using static Symbiote.Canvas;
 using static Symbiote.Design;
 
 namespace Symbiote;
@@ -19,8 +19,8 @@ internal sealed class GhostWindow : Bench
         this.host = host; this.profile = profile with { Tiles = profile.Tiles.ToArray() };
         title = Field(profile.Name, 192);
         title.MaxLength = 72;
-        title.TextChanged += (_, _) => Text = title.Text + "    /    Ghost Windows";
-        Text = profile.Name + "    /    Ghost Windows";
+        title.TextChanged += (_, _) => Text = "Ghost Windows    /    " + title.Text;
+        Text = "Ghost Windows    /    " + profile.Name;
         ActionButton("Välj rutor", SelectTiles, true);
         columns = Choices(["Auto", "1 spalt", "2 spalter", "3 spalter", "4 spalter"], 102);
         columns.SelectedIndex = profile.Columns;
@@ -29,8 +29,8 @@ internal sealed class GhostWindow : Bench
         ActionButton("Genväg…", Shortcut);
         tuck = ActionButton("Göm original", Toggle);
         Tools.SetFlowBreak(ActionButton("Ta bort vy", DeleteProfile), true);
-        Tool(new Label { Text = "Sök", AutoSize = true, Padding = new(0, 4, 2, 0), ForeColor = Muted });
-        search = Field("", 196);
+        search = Tool(new InputFrame("", 248, "search")).Edit;
+        search.AccessibleName = "Sök namn, text eller värde";
         search.PlaceholderText = "Sök namn, text eller värde";
         filter = Choices(["Alla rutor", "Aktiva larm", "Beräkningar", "Källor", "Saknar värde"], 148);
         ActionButton("Rensa filter", () => { related = null; filter.SelectedIndex = 0; search.Clear(); RefreshWall(); });
@@ -177,10 +177,10 @@ internal sealed class GhostWindow : Bench
     void LayoutTiles()
     {
         if (wall.Controls.Count == 0) return;
-        int available = Math.Max(240, wall.ClientSize.Width - wall.Padding.Horizontal - 2);
-        int n = Math.Min(wall.Controls.Count, columns.SelectedIndex > 0 ? columns.SelectedIndex : Math.Clamp(available / 292, 1, 4));
+        int available = Math.Max(Px(240), wall.ClientSize.Width - wall.Padding.Horizontal - 2);
+        int n = Math.Min(wall.Controls.Count, columns.SelectedIndex > 0 ? columns.SelectedIndex : Math.Clamp(available / Px(292), 1, 4));
         int rows = (wall.Controls.Count + n - 1) / n;
-        var size = new Size(Math.Max(214, available / n - 12), Math.Clamp((wall.ClientSize.Height - 18) / rows - 12, 184, 372));
+        var size = new Size(Math.Max(Px(211), available / n - Px(12)), Math.Clamp((wall.ClientSize.Height - Px(18)) / rows - Px(12), Px(184), Px(504)));
         foreach (Card c in wall.Controls) c.Size = size;
     }
     sealed class Card : Control
@@ -190,7 +190,7 @@ internal sealed class GhostWindow : Bench
         public Card(Host host, Tile t)
         {
             this.host = host; Tile = t; AccessibleName = t.Node.Name;
-            BackColor = Design.Panel; Margin = new(6); DoubleBuffered = ResizeRedraw = true; Cursor = Cursors.Hand;
+            BackColor = Ink; Margin = new((int)Math.Round(6 * t.DeviceDpi / 96d)); DoubleBuffered = ResizeRedraw = true; Cursor = Cursors.Hand;
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -200,35 +200,33 @@ internal sealed class GhostWindow : Bench
             var sample = Tile.State.Current;
             var fault = n.Paused ? "Pausad" : Tile.Feed?.Status ?? Tile.Status;
             var accent = Alarm(Tile) || fault != null ? Gold : n.Link == null ? Mint : Lilac;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var brush = new SolidBrush(accent);
-            g.FillEllipse(brush, 16, 20, 7, 7);
-            Design.Text(g, n.Name, new(32, 4, Width - 47, 38), White, 11, true);
-            Rectangle middle = new(16, 48, Width - 32, Height - 92);
-            if (fault != null) Design.Text(g, fault, middle, Gold, 11);
+            float dpi = DeviceDpi / 96f, w = Width / dpi, h = Height / dpi;
+            Prepare(g, dpi);
+            var p = PointToClient(Cursor.Position);
+            bool over = ClientRectangle.Contains(p);
+            Plate(g, new(.5f, .5f, w - 1, h - 1), Design.Panel, 13, over ? accent : Line);
+            Plate(g, new(15, 14, 30, 30), Fade(accent, 25), 8);
+            Glyph(g, n.Link != null ? "link" : n.View == ViewMode.Image ? "capture" : "chart", 21, 20, 18, accent);
+            Write(g, n.Name, new(56, 10, w - 77, 38), White, 15, true);
+            var middle = new RectangleF(18, 55, w - 36, h - 109);
+            if (fault != null) Write(g, fault, middle, Gold, 15, true, StringAlignment.Center);
             else if (n.View == ViewMode.Image && Tile.Picture is Bitmap b)
             {
-                double scale = Math.Min(middle.Width / (double)b.Width, middle.Height / (double)b.Height);
-                var w = (int)(b.Width * scale); var h = (int)(b.Height * scale);
-                g.DrawImage(b, (Width - w) / 2, middle.Y + (middle.Height - h) / 2, w, h);
+                float factor = Math.Min(middle.Width / b.Width, middle.Height / b.Height);
+                var bw = b.Width * factor; var bh = b.Height * factor;
+                g.DrawImage(b, (w - bw) / 2, middle.Y + (middle.Height - bh) / 2, bw, bh);
             }
             else
             {
-                Design.Text(g, sample?.Number?.ToString("N2") ?? sample?.Text ?? "—", middle with { Height = 47 }, White, 22, true);
-                var data = Tile.State.History.Where(r => r.Number != null).TakeLast(180).Select(r => r.Number!.Value).ToArray();
-                if (data.Length > 1)
-                {
-                    double low = data.Min(), high = data.Max();
-                    var points = data.Select((v, i) => new PointF(16 + middle.Width * i / (data.Length - 1f),
-                        middle.Bottom - (middle.Height - 56) * (high == low ? .5f : (float)((v - low) / (high - low))))).ToArray();
-                    using var stroke = new Pen(accent, 2);
-                    using var fill = new LinearGradientBrush(new Point(0, middle.Top + 48), new Point(0, middle.Bottom + 5), Color.FromArgb(100, accent), Color.FromArgb(0, accent));
-                    g.FillPolygon(fill, [.. points, new(middle.Right, middle.Bottom + 3), new(middle.Left, middle.Bottom + 3)]);
-                    g.DrawLines(stroke, points);
-                }
+                bool axes = middle.Height >= 166 && w > 281;
+                var area = axes ? new RectangleF(59, 121, w - 84, h - 206) : new RectangleF(19, 104, w - 42, h - 164);
+                var focus = Plot.Draw(g, Plot.Values(Tile), area, accent, new(p.X / dpi, p.Y / dpi), axes);
+                if (focus != null) sample = focus;
+                Write(g, sample?.Number?.ToString("N2") ?? sample?.Text ?? "—", middle with { Height = 43 }, White, 32, true);
             }
-            Design.Text(g, n.Rule?.Summary ?? host.Describe(n), new(16, Height - 36, Width - 110, 30), accent, 9);
-            Design.Text(g, sample?.Time.ToString("HH:mm:ss") ?? "—", new(Width - 90, Height - 36, 74, 30), Muted, 9, false, TextFormatFlags.Right);
+            LineAt(g, Line, 17, h - 46, w - 17, h - 46);
+            Write(g, n.Rule?.Summary ?? host.Describe(n), new(17, h - 46, w - 110, 46), accent, 12.5f, true);
+            Write(g, sample?.Time.ToString("HH:mm:ss") ?? "—", new(w - 95, h - 46, 77, 46), Muted, 12.5f, false, StringAlignment.Far);
         }
     }
 }

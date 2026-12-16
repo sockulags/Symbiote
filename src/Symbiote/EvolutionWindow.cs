@@ -30,7 +30,8 @@ internal sealed class EvolutionWindow : Bench
     readonly TextBox limit, lead;
     readonly CheckedListBox inputs;
     readonly Label summary, headline;
-    readonly Button apply, run;
+    readonly Scorecard scorecard = new();
+    readonly Button apply, run, consult;
     readonly CheckBox idle;
     Tile[] options = [];
     Tile[] selected = [];
@@ -48,11 +49,13 @@ internal sealed class EvolutionWindow : Bench
         this.host = host;
         MinimumSize = new(850, 525);
         target = Choices([], 180);
+        target.AccessibleName = "Mål";
         Tool(new Label { Text = "över", AutoSize = true, Padding = new(2, 4, 2, 0) });
         limit = Field("20", 74);
         Tool(new Label { Text = "om", AutoSize = true, Padding = new(2, 4, 2, 0) });
         lead = Field("6", 52);
         Tool(new Label { Text = "s", AutoSize = true, Padding = new(0, 4, 2, 0) });
+        limit.AccessibleName = "Övre gräns"; lead.AccessibleName = "Försprång i sekunder";
         run = ActionButton("Sök regler", () => Analyze(), true);
         ActionButton("Prova demo", Demo);
         ActionButton("Läs in rutor", () => LoadTiles(host.All, Current));
@@ -62,7 +65,7 @@ internal sealed class EvolutionWindow : Bench
         ActionButton("Avbryt", () => { idle.Checked = false; active?.Cancel(); });
         ActionButton("Larmmönster", Patterns);
         apply = ActionButton("Granska larm…", Approve);
-        ActionButton("Ta till rådet", () =>
+        consult = ActionButton("Ta till rådet", () =>
         {
             Verify();
             new CouncilWindow(host, null, report).Show();
@@ -78,17 +81,20 @@ internal sealed class EvolutionWindow : Bench
             UseMnemonic = false,
             Padding = new(10, 4, 6, 4),
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Segoe UI", size, FontStyle.Bold)
+            Font = new Font("Segoe UI Semibold", size)
         };
-        main.Controls.Add(LabelFor("INGÅNGAR    /    1–8", Muted, 10));
+        main.Controls.Add(LabelFor("Välj 1–8 ingångar", Muted, 10));
         headline = LabelFor("", Mint, 15);
         main.Controls.Add(headline);
         inputs = new CheckedListBox { Dock = DockStyle.Fill, BackColor = Design.Panel, ForeColor = White, CheckOnClick = true, BorderStyle = BorderStyle.None, IntegralHeight = false };
-        main.Controls.Add(inputs);
-        var scroll = new System.Windows.Forms.Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var listFrame = new System.Windows.Forms.Panel { BackColor = Design.Panel, Dock = DockStyle.Fill, Padding = new Padding(11, 14, 9, 10) };
+        inputs.Font = new Font("Segoe UI", 11);
+        listFrame.Controls.Add(inputs);
+        main.Controls.Add(listFrame);
+        var scroll = new System.Windows.Forms.Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 0), AutoScroll = true };
         main.Controls.Add(scroll);
         summary = new Label { ForeColor = White, AutoSize = true, UseMnemonic = false, Padding = new(10), Font = new Font("Segoe UI", 11) };
-        scroll.Controls.Add(summary);
+        scroll.Controls.Add(summary); scroll.Controls.Add(scorecard);
         scroll.Resize += (_, _) => summary.MaximumSize = new(Math.Max(280, scroll.ClientSize.Width - 24), 0);
         target.SelectedIndexChanged += (_, _) => Reset();
         limit.TextChanged += (_, _) => Reset();
@@ -122,7 +128,8 @@ internal sealed class EvolutionWindow : Bench
         generation++;
         active?.Cancel();
         if (host.Bulletin?.Reason == report) host.Bulletin = null;
-        result = null; apply.Enabled = false;
+        result = null; apply.Enabled = consult.Enabled = scorecard.Visible = false;
+        summary.Visible = true;
         idle.Checked = false;
         headline.Text = "Vad föregår en hög nivå?";
         summary.Text = "Välj målet i menyn överst. Ange gränsen och hur många sekunder i förväg du vill veta. Kryssa i andra rutor som möjliga ingångar.\n\n" +
@@ -165,7 +172,8 @@ internal sealed class EvolutionWindow : Bench
         revision = host.Revision;
         using var lifetime = new CancellationTokenSource();
         active = lifetime;
-        run.Enabled = apply.Enabled = false;
+        run.Enabled = apply.Enabled = consult.Enabled = scorecard.Visible = false;
+        summary.Visible = true;
         result = null;
         try
         {
@@ -199,7 +207,9 @@ internal sealed class EvolutionWindow : Bench
                 $"KONTROLL    /    {winner.Validation.Count} mätpunkter från {DateTimeOffset.FromUnixTimeSeconds(found.Split).ToLocalTime():HH:mm:ss}\r\n{winner.Validation.Summary}\r\n\r\n" +
                 $"{found.Tested:N0} gränsvillkor i {found.Formulas} uttryck. Siffrorna gäller mätpunkter, inte separata incidenter.";
             headline.Text = found.Recommended ? "Ett förslag att granska" : "Svagt stöd i historiken";
-            summary.Text = report;
+            summary.Visible = false;
+            scorecard.Present(found, $"{outcome.Name} > {threshold} om {seconds} s", expression, report);
+            consult.Enabled = true;
             apply.Enabled = found.Recommended;
             Status.Text = "Minst 70 % balanserad träffsäkerhet i båda delarna för att gå vidare. Upprepade försök på samma historik ökar risken för slumpträffar.";
             if (found.Recommended) host.Bulletin = new(goal.Node.Id, "Evolution", report, 4);

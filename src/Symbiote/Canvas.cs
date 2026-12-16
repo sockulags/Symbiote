@@ -97,10 +97,10 @@ internal static class Canvas
                 Lines(new(2, 7), new(12, 2), new(22, 7), new(12, 12), new(2, 7));
                 foreach (int i in new[] { 12, 17 }) Lines(new(2, i), new(12, i + 5), new(22, i));
                 break;
-            case "heart":
+            case "star-fill":
             case "star":
                 var pts = Enumerable.Range(0, 10).Select(i => { float a = i * MathF.PI / 5, r = i % 2 == 0 ? 10.4f : 5.2f; return new PointF(12 + MathF.Sin(a) * r, 12 - MathF.Cos(a) * r); }).ToArray();
-                if (icon == "heart") { using var fill = new SolidBrush(color); g.FillPolygon(fill, pts); }
+                if (icon == "star-fill") { using var fill = new SolidBrush(color); g.FillPolygon(fill, pts); }
                 g.DrawPolygon(pen, pts); break;
             case "search": Circle(10, 10, 7); L(15, 15, 21, 21); break;
             case "info": Circle(12, 12, 9); L(12, 11, 12, 16); Dot(g, 12, 7.5f, 1.15f, color); break;

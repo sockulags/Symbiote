@@ -29,7 +29,7 @@ internal sealed partial class Workbench
         {
             using var d = new Studio(feature.Name);
             d.Caption("Välj vad du vill följa. Skapa ett utsnitt från ett öppet program eller prova med simulerade värden.", 64);
-            d.Button("Nytt utsnitt", host.CaptureFromStudio, true);
+            d.Button("Nytt utsnitt", () => BeginInvoke(host.CaptureFromStudio), true);
             d.Button("Prova med demodata", Demo);
             d.ShowDialog(this);
             return;
@@ -67,7 +67,7 @@ internal sealed partial class Workbench
     }
     void Overview()
     {
-        int Hero(int h) => Math.Clamp(h - 382, 288, 400);
+        int Hero(int h) => Math.Clamp(h - 365, 272, 400);
         int Monitor(int w) => w - Math.Clamp((int)(w * .31), 208, 324) - 16;
         var heading = new Paper((g, w, h) =>
         {
@@ -75,7 +75,7 @@ internal sealed partial class Workbench
             string count = available.Length == 1 ? "1 utsnitt" : $"{available.Length} utsnitt";
             if (available.Length > 0) Write(g, count, new(w - 154, 0, 154, h), Muted, 14, false, StringAlignment.Far);
         })
-        { AccessibleName = "Översikt" };
+        { AccessibleName = "Översikt", Tag = "pulse" };
         Place(heading, (w, h) => new(0, 14, w, 52));
         if (Current is Tile selected)
         {
@@ -91,11 +91,10 @@ internal sealed partial class Workbench
                 })
                 { BackColor = Design.Panel };
                 hints.SetToolTip(b, text);
-                Place(b, (w, h) => new(x < 0 ? Monitor(w) + x : x, top ? 91 : 76 + Hero(h) - 44, width, 34));
-                b.BringToFront();
+                Inside(monitor, b, (w, h) => new(x < 0 ? w + x : x, top ? 15 : h - 44, width, 34));
             }
-            Action(selected.Node.Rule == null ? "Regel" : "Larm", "rule", () => host.Instruct(Required), 12, 86);
-            Action("Koppla", "link", () => host.Link(Required, Cursor.Position), 103, 92);
+            Action("Regel", "rule", () => host.Instruct(Required), 12, 86);
+            Action("Koppla", "link", () => host.Link(Required, Cursor.Position, this), 103, 92);
             Action("Visa ruta", "open", () => host.Reveal(Required), -116, 105);
             Action("Fler alternativ", "more", () => host.MenuFor(Required), -48, 32, true);
             var pet = new PaintedButton("Öppna Bläck", () => Guard(() => host.Pet(Required)), (g, w, h, hot) =>
@@ -132,8 +131,8 @@ internal sealed partial class Workbench
                 Glow(g, w * .81f, h * .5f, w * .56f, h, Color.FromArgb(22, 76, 82));
                 Artwork.SkyField(g, w, h, Mint);
                 Artwork.Jelly(g, w * .78f, h * .49f, Math.Min(w / 510f, h / 188f), Environment.TickCount64 % 600000 / 1000f);
-                using var fade = new LinearGradientBrush(new Point(0, 0), new Point(w * 2 / 3, 0), Design.Panel, Fade(Design.Panel, 0));
-                fade.Blend = new Blend { Factors = [0, 0, 1], Positions = [0, .55f, 1] };
+                using var fade = new LinearGradientBrush(new Point(0, 0), new Point(w * 2 / 3 + 2, 0), Design.Panel, Fade(Design.Panel, 0));
+                fade.Blend = new Blend { Factors = [0, 0, 1, 1], Positions = [0, .55f, .995f, 1] };
                 g.FillRectangle(fade, 0, 0, w * 2 / 3, h);
                 g.Restore(state);
                 Write(g, "KOM IGÅNG", new(32, h / 2 - 106, w - 40, 25), Mint, 12, true);
@@ -148,23 +147,22 @@ internal sealed partial class Workbench
             foreach (var button in new[] { first, second })
             {
                 button.BackColor = Design.Panel;
-                Place(button, (w, h) => new(button == first ? 32 : 189, 76 + Hero(h) / 2 + 69, 145, 39));
-                button.BringToFront();
+                Inside(hero, button, (w, h) => new(button == first ? 32 : 189, h / 2 + 69, 145, 39));
             }
         }
-        Place(new Paper((g, w, h) => Write(g, "Utvalda verktyg", new(0, 0, w, h), White, 20, true)), (w, h) => new(0, Hero(h) + 96, w - 175, 45));
+        Place(new Paper((g, w, h) => Write(g, "Utvalda verktyg", new(0, 0, w, h), White, 20, true)), (w, h) => new(0, Hero(h) + 90, w - 175, 45));
         Place(new PaintedButton("Visa alla verktyg", () => Navigate(1), (g, w, h, hot) =>
         {
             Write(g, "Visa alla verktyg", new(0, 0, w - 26, h), hot ? White : Mint, 14, true, StringAlignment.Far);
             Glyph(g, "right", w - 19, h / 2 - 9, 18, hot ? White : Mint);
-        }), (w, h) => new(w - 164, Hero(h) + 96, 164, 45));
+        }), (w, h) => new(w - 164, Hero(h) + 90, 164, 45));
         for (int i = 0; i < 3; i++)
         {
             int k = i;
             TileButton(catalog[k], true, (w, h) =>
             {
                 int cols = w < 680 ? 2 : 3, width = (w - 16 * (cols - 1)) / cols;
-                return new(k % cols * (width + 16), Hero(h) + 153 + k / cols * 222, width, 207);
+                return new(k % cols * (width + 16), Hero(h) + 143 + k / cols * 222, width, 207);
             });
         }
     }
@@ -243,11 +241,10 @@ internal sealed partial class Workbench
         var star = new PaintedButton("Växla favorit för " + feature.Name, () => Favorite(feature.Name), (g, w, h, hot) =>
         {
             bool yes = favorites.Contains(feature.Name);
-            Glyph(g, yes ? "heart" : "star", 7, 7, 18, yes ? Gold : hot ? White : Quiet);
+            Glyph(g, yes ? "star-fill" : "star", 7, 7, 18, yes ? Gold : hot ? White : Quiet);
         })
         { BackColor = Design.Panel };
         hints.SetToolTip(star, "Växla favorit   ·   Ctrl + D");
-        Place(star, (w, h) => { var r = bounds(w, h); return new(r.Right - 44, r.Top + 12, 32, 32); });
-        star.BringToFront();
+        Inside(cell, star, (w, h) => new(w - 44, 12, 32, 32));
     }
 }

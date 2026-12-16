@@ -49,13 +49,15 @@ internal sealed partial class Host
         m.Add("Avsluta Symbiote", () => Quit());
     }
 
-    void Demo()
+    void Demo() => StartDemo();
+    internal Tile StartDemo()
     {
         var b = Screen.FromPoint(Cursor.Position).WorkingArea;
         int x = Math.Max(b.Left, b.Left + (b.Width - 730) / 2);
         int y = Math.Max(b.Top, b.Top + (b.Height - 430) / 2);
-        Add(new Snip { Name = "Belastning  ·  A", Demo = 1, X = x, Y = y, View = ViewMode.Chart, Height = 210 });
+        var first = Add(new Snip { Name = "Belastning  ·  A", Demo = 1, X = x, Y = y, View = ViewMode.Chart, Height = 210 });
         Add(new Snip { Name = "Belastning  ·  B", Demo = 2, X = x + 362, Y = y, View = ViewMode.Gauge, Height = 210 });
+        return first;
     }
 
     async void Select(Tile? replace = null, bool follow = false)
@@ -65,7 +67,7 @@ internal sealed partial class Host
         var backdrop = Form.ActiveForm as Workbench;
         var originalState = backdrop?.WindowState;
         if (backdrop != null) backdrop.Hide();
-        int before = tiles.Count;
+        Tile? captured = null;
         try
         {
             await Task.Delay(200);
@@ -85,7 +87,7 @@ internal sealed partial class Host
             {
                 var rect = Screen.FromRectangle(area).WorkingArea;
                 int width = Math.Clamp(area.Width, 300, 680);
-                Add(new Snip
+                captured = Add(new Snip
                 {
                     Name = source.Process + "  ·  " + (tiles.Count + 1),
                     Source = source,
@@ -111,8 +113,8 @@ internal sealed partial class Host
             selecting = false;
             if (!quitting && backdrop is { IsDisposed: false })
             {
-                backdrop.RefreshList(tiles.Count > before ? All.Last() : backdrop.Current);
-                if (tiles.Count > before) backdrop.Home();
+                backdrop.RefreshList(captured ?? backdrop.Current);
+                if (captured != null) backdrop.Home();
                 backdrop.WindowState = originalState ?? FormWindowState.Normal;
                 backdrop.Show(); backdrop.Activate();
             }
@@ -124,10 +126,11 @@ internal sealed partial class Host
         ? $"{tiles[l.Left].Node.Name} {Operators[(int)l.Op]} {tiles[l.Right].Node.Name}"
         : n.Demo > 0 ? "Simulering" : n.Source?.Process ?? "";
 
-    public void Link(Tile left, Point end)
+    public void Link(Tile left, Point end, Workbench? studio = null)
     {
         var options = tiles.Values.Where(t => t != left).ToArray();
         if (options.Length == 0) { Notify("Koppla", "Skapa ett andra utsnitt först."); return; }
+        Tile? graph = null;
         using var d = new Studio("Koppla");
         d.Caption($"Första värdet     {left.Node.Name}    {left.State.Current?.Number:N2}", 30, White);
         var op = d.Pick(["+   Summa", "−   Differens", "×   Produkt", "÷   Kvot", "%   Andel i procent",
@@ -150,7 +153,7 @@ internal sealed partial class Host
         {
             var other = options[right.SelectedIndex];
             if (left.IsDisposed || other.IsDisposed) return;
-            Add(new Snip
+            graph = Add(new Snip
             {
                 Name = name.Text,
                 Link = new(left.Node.Id, (Operation)op.SelectedIndex, other.Node.Id),
@@ -160,7 +163,12 @@ internal sealed partial class Host
                 View = ViewMode.Chart
             });
         }, true);
-        d.ShowDialog(left);
+        d.ShowDialog((Form?)studio ?? left);
+        if (studio is { IsDisposed: false } && graph != null)
+        {
+            studio.RefreshList(graph);
+            studio.Activate();
+        }
     }
 
     public void Instruct(Tile t)
